@@ -2,6 +2,7 @@
 // entrada unificada (teclado, mando, táctil, ratón) y HUD. Cada juego solo aporta su lógica.
 import { $, clamp, store, toast, big, setupCanvas, loop, down, hit, pad, touchControls, goFull, sfx, Particles, backButton, isTouch, usingTouch } from './lib.js';
 export * from './lib.js';
+import * as C from './cuentas.js';
 
 export function game(cfg) {
   document.documentElement.style.setProperty('--acc', cfg.acc || '#00f0ff');
@@ -14,7 +15,7 @@ export function game(cfg) {
   <div class="overlay" id="menu"><h1 class="title">${t1}<span>${t2 || ''}</span></h1><p class="sub">${cfg.sub || ''}</p>
     <div class="kms" id="kModes"></div>
     ${cfg.help ? `<div class="hint keysonly">${cfg.help}</div>` : ''}${cfg.touchHelp ? `<div class="hint touchonly">${cfg.touchHelp}</div>` : ''}</div>
-  <div class="overlay hidden" id="over"><h2 class="h" id="oT"></h2><p class="sub" id="oS"></p><div class="kbest" id="oB"></div>
+  <div class="overlay hidden" id="over"><h2 class="h" id="oT"></h2><p class="sub" id="oS"></p><div class="kbest" id="oB"></div><div class="krank" id="oR"></div>
     <div class="row"><button class="btn small" id="oMenu">MENÚ</button><button class="btn pink" id="oAgain">OTRA VEZ</button></div></div>
   <div class="overlay hidden" id="pause"><h2 class="h">PAUSA</h2><div class="col"><button class="btn" id="pRes">SEGUIR</button><button class="btn small" id="pRe">REINICIAR</button><button class="btn small" id="pMenu">MENÚ</button></div></div>
   <div class="khud hidden" id="kHud"></div><button class="kpause hidden" id="kPause" aria-label="Pausa">II</button><div class="krot" id="kRot"><div><b>📱</b>GIRA EL MÓVIL<br><small style="font-family:system-ui;letter-spacing:0;font-weight:400;color:#bbb">Este juego se ve mejor en horizontal</small></div></div>`;
@@ -26,6 +27,7 @@ export function game(cfg) {
 .kms button:hover,.kms button:focus-visible{transform:scale(1.03);box-shadow:0 0 20px var(--c);outline:none}
 .kms button b{color:var(--c);text-shadow:0 0 10px var(--c)}.kms button small{display:block;font-family:system-ui,sans-serif;font-weight:400;letter-spacing:0;font-size:12px;color:var(--dim);margin-top:3px}
 .kms button span{color:var(--gold);font-size:11px;letter-spacing:1px;white-space:nowrap}
+.krank{width:min(420px,92vw);margin:-4px 0 16px;font-family:system-ui,sans-serif;font-size:13px;text-align:left}.krank:empty{display:none}.krank h4{font-family:Orbitron;font-size:11px;letter-spacing:3px;color:var(--acc);margin:0 0 6px;text-align:center}.krank .r{display:grid;grid-template-columns:28px 1fr auto;gap:8px;padding:5px 10px;border-radius:8px;background:#ffffff08;margin-bottom:3px}.krank .r.me{background:color-mix(in srgb,var(--acc) 25%,transparent);outline:1px solid var(--acc)}.krank .r b{color:var(--gold)}
 .kbest{font-size:13px;letter-spacing:2px;color:var(--gold);margin:-6px 0 16px}
 .khud{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:12;pointer-events:none;font-weight:900;font-size:clamp(12px,2.4vw,17px);letter-spacing:2px;text-align:center;text-shadow:0 0 10px var(--acc),0 2px 0 #000;white-space:nowrap}
 @media (max-width:600px){.khud{top:58px;font-size:12px;letter-spacing:1px;white-space:normal;width:94vw}}
@@ -66,7 +68,15 @@ export function game(cfg) {
       if (better && (!cfg.lowerIsBetter || win)) { store.set(bestKey(mode), score); rec = '¡NUEVO RÉCORD! ' + fmt(score); }
       else if (b != null) rec = 'Récord: ' + fmt(b);
     }
-    $('oT').textContent = title; $('oS').textContent = sub; $('oB').textContent = rec;
+    $('oT').textContent = title; $('oS').textContent = sub; $('oB').textContent = rec; $('oR').innerHTML = '';
+    if (C.logged() && cfg.online !== false) {
+      const m = mode, lower = !!cfg.lowerIsBetter, ok = score != null && (score > 0 || lower) && (!lower || win);
+      (ok ? C.call('/scores', { method: 'POST', body: { game: cfg.id, mode: m, score, lower } }) : Promise.resolve()).catch(() => {})
+        .then(() => C.call(`/scores?game=${encodeURIComponent(cfg.id)}&mode=${encodeURIComponent(m)}&lower=${lower ? 1 : 0}`)).then(d => {
+          if (!d || !d.top || !d.top.length || mode !== m) return; const me = C.me()?.name;
+          $('oR').innerHTML = `<h4>🏆 RANKING ONLINE</h4>` + d.top.map((r, i) => `<div class="r${r.name === me ? ' me' : ''}"><b>${i + 1}</b><span style="color:${C.esc(r.color)}">${C.esc(r.name)}</span><span>${fmt(r.score)}</span></div>`).join('') + (d.pos > 10 ? `<div class="r me"><b>${d.pos}</b><span>Tú</span><span>${fmt(d.mine)}</span></div>` : '');
+        }).catch(() => {});
+    }
     screen = 'ending'; touch.show(false);
     setTimeout(() => { show('over'); renderMenu(); }, 650);
   }
@@ -93,7 +103,10 @@ export function game(cfg) {
     if (sw && cfg.swipe) { const dx = e.clientX - sw.x, dy = e.clientY - sw.y; if (Math.hypot(dx, dy) > 30 && performance.now() - sw.t < 600) cfg.swipe(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'R' : 'L') : (dy > 0 ? 'D' : 'U'), api); }
     sw = null;
   });
-  const api = { S, ctx, fx, touch, input, ptr, end, sfx, big, toast, store, get mode() { return mode; }, get G() { return G; },
+  let shakeA = 0;
+  const vibe = ms => { try { if (isTouch && navigator.vibrate) navigator.vibrate(ms); } catch (e) {} };
+  const sfx2 = Object.create(sfx); sfx2.play = (n, ...a) => { if (n === 'boom') { shakeA = Math.max(shakeA, 7); vibe(40); } else if (n === 'hurt' || n === 'lose') { shakeA = Math.max(shakeA, 10); vibe([60, 40, 60]); } else if (n === 'goal' || n === 'win') vibe(30); return sfx.play(n, ...a); };
+  const api = { S, ctx, fx, touch, input, ptr, end, sfx: sfx2, shake: a => { shakeA = Math.max(shakeA, a); }, vibe, big, toast, store, get mode() { return mode; }, get G() { return G; },
     hud(html) { $('kHud').innerHTML = html; }, best: getBest, usingTouch, isTouch };
   $('oMenu').onclick = () => { G = null; show('menu'); };
   $('oAgain').onclick = () => start(mode);
@@ -109,7 +122,10 @@ export function game(cfg) {
     if (screen === 'play' && hit('KeyP', 'Escape')) { sfx.music(null); show('pause'); }
     if ((screen === 'play' || (screen === 'ending' && cfg.animateEnd !== false)) && G) cfg.update(dt, api, t);
     fx.update(dt);
+    shakeA *= Math.exp(-9 * dt); if (shakeA < 0.3) shakeA = 0;
+    if (shakeA) { ctx.save(); ctx.translate((Math.random() - 0.5) * shakeA * 2, (Math.random() - 0.5) * shakeA * 2); }
     cfg.draw(ctx, S, t, api, screen);
+    if (shakeA) ctx.restore();
   });
   renderMenu(); show('menu');
   if (location.hash === '#dbg') window.dbg = { api, start, get G() { return G; } };
