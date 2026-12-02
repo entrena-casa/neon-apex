@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   var EDAD_MAX = 21;          // más de 21 => bloqueo
-  var CADA_MS = 2000;         // revisión cada 2 s
+  var CADA_MS = 1540;         // revisión cada 1,54 s
   var SEGUIDAS = 1;           // basta con verlo 1 vez
   var MENSAJE_MS = 7000;      // tiempo del mensaje antes del vídeo
   var VIDEO = '';             // ← enlace del vídeo (YouTube o .mp4). Vacío = solo mensaje.
