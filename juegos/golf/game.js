@@ -17,6 +17,7 @@ function load(G) { const H = HOLES[G.i]; G.ball = { x: H.s[0], y: H.s[1], vx: 0,
 function walls(G) { const H = HOLES[G.i], w = [...H.w]; if (H.m) w.push([48, 30 + Math.sin(G.t * 1.6) * 22 - 10, 4, 20]); return w; }
 let aim = null;
 game({
+  landscape: true,
   id: 'golf', title: ['MINI', 'GOLF'], sub: '9 HOYOS · REBOTES · AGUJEROS NEGROS', acc: '#39ff88', lowerIsBetter: true, fmt: v => v + ' golpes', song: { bpm: 96, root: 60, chords: [0, 4, 5, 7], minor: false },
   modes: [{ id: 'solo', name: '9 HOYOS', desc: 'Haz el recorrido con los menos golpes posibles', col: '#39ff88' }, { id: '2p', name: '2 JUGADORES', desc: 'Por turnos en el mismo aparato', col: '#ffd200' }],
   help: 'Arrastra desde la bola hacia atrás y suelta · más lejos = más fuerza', touchHelp: 'Arrastra hacia atrás desde cualquier sitio y suelta',

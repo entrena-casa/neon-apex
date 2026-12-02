@@ -1,5 +1,8 @@
 // Neon Arcade — cuentas: sesión, amigos, buzón de invitaciones y mundos de Mineclonia.
 export const API = 'https://neon-cuentas.caperuzocarlitos.workers.dev';
+// puente por Netlify por si la red bloquea workers.dev
+export const BRIDGE = 'https://neonapex-carreras.netlify.app/api';
+let ACTIVE = API;
 export const SITE = new URL('../', import.meta.url).href; // raíz del arcade, valga el hosting que valga
 const K = 'arcade.cuenta';
 
@@ -14,9 +17,14 @@ function save() { try { session ? localStorage.setItem(K, JSON.stringify(session
 export async function call(path, { method = 'GET', body } = {}) {
   const h = { 'Content-Type': 'application/json' };
   if (session?.token) h.Authorization = 'Bearer ' + session.token;
-  let r;
-  try { r = await fetch(API + path, { method, headers: h, body: body ? JSON.stringify(body) : undefined }); }
-  catch (e) { throw new Error('Sin conexión con el servidor de cuentas.'); }
+  let r = null;
+  let ends = /netlify\.app$/.test(location.hostname) ? [location.origin + '/api', API] : [API, BRIDGE];
+  if (ends.includes(ACTIVE)) ends = [ACTIVE, ...ends.filter(x => x !== ACTIVE)];
+  for (const base of ends) {
+    try { r = await fetch(base + path, { method, headers: h, body: body ? JSON.stringify(body) : undefined }); ACTIVE = base; break; }
+    catch (e) { r = null; }
+  }
+  if (!r) throw new Error('Sin conexión con el servidor de cuentas. Mira tu conexión a internet.');
   const d = await r.json().catch(() => ({}));
   if (r.status === 401 && path !== '/login') { session = null; save(); emit(); }
   if (!r.ok) throw new Error(d.error || 'Error ' + r.status);

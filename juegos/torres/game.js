@@ -7,6 +7,7 @@ function pathCells(wp) { const cells = new Set(); for (let i = 0; i < wp.length 
 function L(S) { const cs = Math.min(S.W * 0.98 / GW, (S.H - 110) / GH); return { cs, x: (S.W - cs * GW) / 2, y: 46 }; }
 function spawnWave(G) { const n = 6 + G.wave * 2, hp = 18 * Math.pow(1.22, G.wave), boss = G.wave % 5 === 4; for (let i = 0; i < n; i++) G.queue.push({ hp: boss && i === n - 1 ? hp * 12 : hp, sp: (i % 4 === 3 ? 1.7 : 1) * (1 + G.wave * 0.03), boss: boss && i === n - 1, delay: i * 0.75 }); G.wave++; G.inWave = true; }
 game({
+  landscape: true,
   id: 'torres', title: ['TORRES ', 'NEÓN'], sub: 'COLOCA · MEJORA · DEFIENDE', acc: '#39ff88', song: { bpm: 112, root: 55, chords: [0, 3, -2, -4], minor: true }, animateEnd: false,
   modes: [{ id: 'valle', name: 'EL VALLE', desc: 'Camino largo en zigzag. Para empezar', col: '#39ff88' }, { id: 'espiral', name: 'LA ESPIRAL', desc: 'Camino corto: hay que colocar muy bien', col: '#ff2a4d' }],
   help: 'Elige torre abajo y haz clic junto al camino · clic en una torre para mejorarla · <kbd>ESPACIO</kbd> siguiente oleada', touchHelp: 'Elige torre abajo y toca junto al camino · toca una torre para mejorarla',

@@ -4,6 +4,7 @@ const WIN = 7;
 function serve(G, dir) { G.ball = { x: 0.5, y: 0.5, vx: 0.42 * dir, vy: rnd(-0.25, 0.25), sp: 1 }; G.wait = 0.8; }
 const touches = new Map();
 game({
+  landscape: true,
   id: 'ping', title: ['PING ', 'NEÓN'], sub: 'TENIS DE MESA · A 7 PUNTOS', acc: '#00f0ff', song: { bpm: 124, root: 55, chords: [0, 3, 5, 3], minor: true },
   modes: [{ id: 'facil', name: 'VS MÁQUINA · FÁCIL', col: '#39ff88' }, { id: 'dificil', name: 'VS MÁQUINA · DIFÍCIL', col: '#ff2a4d' }, { id: '2p', name: '2 JUGADORES', desc: 'En el mismo aparato: W/S contra ↑/↓, o un dedo cada uno', col: '#ffd200' }],
   help: '<kbd>W S</kbd> o ratón (jugador 1) · <kbd>↑ ↓</kbd> jugador 2', touchHelp: 'Arrastra tu pala con el dedo (en 2 jugadores, cada uno en su lado)',

@@ -97,7 +97,7 @@ document.querySelector('.filters').onclick = e => { const b = e.target.closest('
 async function loadWorlds(silent) {
   if (!silent) $('wList').innerHTML = '<div class="empty"><div class="spin" style="margin:0 auto"></div></div>';
   try {
-    [worlds, server] = await Promise.all([C.api.worlds(), fetch(C.API + '/server').then(r => r.json()).catch(() => null)]);
+    [worlds, server] = await Promise.all([C.api.worlds(), C.call('/server').catch(() => null)]);
     renderServer(); renderWorlds();
   } catch (e) { $('wList').innerHTML = `<div class="empty err">${esc(e.message)}</div>`; }
   clearTimeout(poll);

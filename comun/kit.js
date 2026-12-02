@@ -17,7 +17,7 @@ export function game(cfg) {
   <div class="overlay hidden" id="over"><h2 class="h" id="oT"></h2><p class="sub" id="oS"></p><div class="kbest" id="oB"></div>
     <div class="row"><button class="btn small" id="oMenu">MENÚ</button><button class="btn pink" id="oAgain">OTRA VEZ</button></div></div>
   <div class="overlay hidden" id="pause"><h2 class="h">PAUSA</h2><div class="col"><button class="btn" id="pRes">SEGUIR</button><button class="btn small" id="pRe">REINICIAR</button><button class="btn small" id="pMenu">MENÚ</button></div></div>
-  <div class="khud hidden" id="kHud"></div><button class="kpause hidden" id="kPause" aria-label="Pausa">II</button>`;
+  <div class="khud hidden" id="kHud"></div><button class="kpause hidden" id="kPause" aria-label="Pausa">II</button><div class="krot" id="kRot"><div><b>📱</b>GIRA EL MÓVIL<br><small style="font-family:system-ui;letter-spacing:0;font-weight:400;color:#bbb">Este juego se ve mejor en horizontal</small></div></div>`;
   document.body.appendChild(ui);
   if (!document.getElementById('kitcss')) {
     const st = document.createElement('style'); st.id = 'kitcss';
@@ -28,6 +28,8 @@ export function game(cfg) {
 .kms button span{color:var(--gold);font-size:11px;letter-spacing:1px;white-space:nowrap}
 .kbest{font-size:13px;letter-spacing:2px;color:var(--gold);margin:-6px 0 16px}
 .khud{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:12;pointer-events:none;font-weight:900;font-size:clamp(12px,2.4vw,17px);letter-spacing:2px;text-align:center;text-shadow:0 0 10px var(--acc),0 2px 0 #000;white-space:nowrap}
+@media (max-width:600px){.khud{top:58px;font-size:12px;letter-spacing:1px;white-space:normal;width:94vw}}
+.krot{position:fixed;inset:0;z-index:60;display:none;place-items:center;text-align:center;background:#05010ff2;color:#fff;font-weight:900;letter-spacing:3px;padding:20px}.krot b{display:block;font-size:64px;animation:krot 1.6s ease-in-out infinite;color:var(--acc);text-shadow:0 0 20px var(--acc)}@keyframes krot{50%{transform:rotate(90deg)}}
 .kpause{position:fixed;right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));z-index:31;width:44px;height:44px;border-radius:12px;border:1.5px solid #ffffff55;background:#0008;color:#fff;font-weight:900;font-size:14px}`;
     document.head.appendChild(st);
   }
@@ -99,7 +101,11 @@ export function game(cfg) {
   $('pRes').onclick = resume; $('pRe').onclick = () => start(mode); $('pMenu').onclick = () => { G = null; sfx.music(null); show('menu'); };
   $('kPause').onclick = () => { if (screen === 'play') { sfx.music(null); show('pause'); } };
   addEventListener('blur', () => { if (screen === 'play' && cfg.pauseOnBlur !== false) { sfx.music(null); show('pause'); } });
+  const rotEl = $('kRot');
   loop((dt, t) => {
+    const rot = !!cfg.landscape && screen === 'play' && isTouch && innerHeight > innerWidth * 1.1;
+    if (rotEl.style.display !== (rot ? 'grid' : 'none')) rotEl.style.display = rot ? 'grid' : 'none';
+    if (rot) { cfg.draw(ctx, S, t, api, screen); return; }
     if (screen === 'play' && hit('KeyP', 'Escape')) { sfx.music(null); show('pause'); }
     if ((screen === 'play' || (screen === 'ending' && cfg.animateEnd !== false)) && G) cfg.update(dt, api, t);
     fx.update(dt);
