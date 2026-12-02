@@ -20,6 +20,7 @@
   var API = ['https://neon-cuentas.caperuzocarlitos.workers.dev', 'https://neonapex-carreras.netlify.app/api'];
   var dbg = /#dbg/.test(location.hash);
 
+  var soloMirar = false, etiqueta = null;
   var video, timer, human, bloqueado = false, ultimas = [], claras = 0, falsas = 0;
   // iPad/iPhone: la GPU junto al juego 3D puede colgar Safari → WASM, más despacio y arranque retrasado
   var IOS = /iP(ad|hone|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -117,7 +118,12 @@
     return '<video src="' + url.replace(/"/g, '') + '" autoplay controls playsinline></video>';
   }
 
+  function marca(txt) {
+    if (!etiqueta) { etiqueta = document.createElement('div'); etiqueta.style.cssText = 'position:fixed;right:8px;bottom:8px;z-index:2147483647;padding:6px 10px;border-radius:10px;background:#05010fd9;border:1px solid #ffd200;color:#ffd200;font:700 12px system-ui,sans-serif;pointer-events:none'; document.body.appendChild(etiqueta); }
+    etiqueta.textContent = '👑 admin · ' + txt;
+  }
   function bloquea(edad, motivo) {
+    if (soloMirar) { marca(motivo ? motivo.toLowerCase() : 'bloquearía (≈' + Math.round(edad || 0) + ' años)'); return; }
     if (bloqueado) return;
     (window.neonDiag||function(){})('edad: BLOQUEO ' + (motivo || '') + (edad ? ' ≈' + Math.round(edad) : ''));
     bloqueado = true; clearInterval(timer);
@@ -161,6 +167,7 @@
       lee().then(function (l) {
         ocupado = false;
         if (!l) return;
+        if (soloMirar) marca('≈' + Math.round(l.edad) + ' años' + (l.falsa ? ' · ¿foto?' : ''));
         falsas = l.falsa ? falsas + 1 : 0;
         if (falsas >= FALSAS) return bloquea(null, 'NADA DE FOTOS NI PANTALLAS');
         if (l.falsa) return;
@@ -175,7 +182,7 @@
 
   function arranca() {
     esAdmin().then(function (adm) {
-      if (adm) { (window.neonDiag||function(){})('edad: admin exento'); return; }
+      if (adm) { soloMirar = true; (window.neonDiag||function(){})('edad: admin (solo mira, no bloquea)'); }
       var intentos = 0;
       (function intenta() { abreCamara().then(function () {
         (window.neonDiag||function(){})('edad: cámara OK');
