@@ -8,7 +8,7 @@
   var CADA_MS = 1540;         // revisión cada 1,54 s
   var SEGUIDAS = 1;           // basta con verlo 1 vez
   var MENSAJE_MS = 7000;      // tiempo del mensaje antes del vídeo
-  var VIDEO = '';             // ← enlace del vídeo (YouTube o .mp4). Vacío = solo mensaje.
+  var VIDEO = (document.currentScript ? document.currentScript.src.replace(/edad\.js.*$/, '') : '/comun/') + 'media/entretenimiento.mp4';
   var CDN = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/';
   var dbg = /#dbg/.test(location.hash);
 
@@ -72,8 +72,14 @@
     document.body.appendChild(d);
     document.documentElement.style.overflow = 'hidden';
 
+    var vid = document.createElement('video');
+    vid.src = VIDEO; vid.preload = 'auto'; vid.playsInline = true; vid.setAttribute('playsinline', ''); vid.loop = true; vid.muted = true; vid.setAttribute('muted', '');
+    vid.style.display = 'none'; d.appendChild(vid); vid.load();
     setTimeout(function () {
-      d.innerHTML = '<p class="s">FOR YOUR ENTERTAINMENT</p>' + (VIDEO ? embed(VIDEO) : '');
+      d.innerHTML = '<p class="s">FOR YOUR ENTERTAINMENT</p>';
+      d.appendChild(vid);
+      vid.style.display = '';
+      vid.muted = true; vid.play().catch(function () {}); // sin sonido: autoplay siempre permitido
     }, MENSAJE_MS);
   }
 
