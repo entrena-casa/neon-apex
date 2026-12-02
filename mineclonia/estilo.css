@@ -1,0 +1,93 @@
+/* Mineclonia en Neon Arcade: bloques + neón */
+html{background:#05010f}
+body{min-height:100vh;background:transparent!important}
+#bg3d{position:fixed;inset:0;width:100%;height:100%;z-index:-2;display:block}
+#vignette{position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,transparent 35%,#05010fcc 100%)}
+body.inner #vignette{background:#05010fb3;backdrop-filter:blur(3px)}
+.screen{min-height:100vh;padding:max(16px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 40px max(14px,env(safe-area-inset-left));animation:scrIn .35s ease}
+@keyframes scrIn{from{opacity:0;transform:translateY(14px)}}
+#s-menu{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center}
+#s-menu.hidden{display:none}
+
+/* logo de bloques */
+.logoMC{font-family:'Press Start 2P',monospace;font-size:clamp(30px,8.5vw,84px);line-height:1.05;display:flex;flex-wrap:wrap;justify-content:center;gap:0 .3em;filter:drop-shadow(0 8px 0 #000a)}
+.logoMC .blk{color:#fff;-webkit-text-stroke:2px #05010f;text-shadow:0 0 12px var(--green),0 0 34px var(--green),4px 4px 0 #1b6b2a,8px 8px 0 #0e3a17;animation:bob 4s ease-in-out infinite}
+.logoMC .b2{text-shadow:0 0 12px var(--cyan),0 0 34px var(--cyan),4px 4px 0 #0a5a6a,8px 8px 0 #06343e;animation-delay:-2s}
+@keyframes bob{50%{transform:translateY(-6px)}}
+.tagline{font-size:clamp(9px,1.6vw,13px);letter-spacing:5px;color:#e6dcff;text-shadow:0 0 10px #000}
+
+/* botones estilo bloque neón */
+.mcbtn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:12px 22px;font-family:Orbitron,sans-serif;font-weight:900;font-size:14px;letter-spacing:3px;color:#fff;text-decoration:none;background:linear-gradient(#3a3a4acc,#1c1c28cc);border:3px solid #000;border-radius:6px;box-shadow:inset 3px 3px 0 #ffffff30,inset -3px -3px 0 #00000060,0 0 0 1px var(--c,#7c5cff),0 0 16px color-mix(in srgb,var(--c,#7c5cff) 55%,transparent);text-shadow:2px 2px 0 #000;transition:transform .08s,box-shadow .15s,background .15s;cursor:pointer;user-select:none}
+.mcbtn:hover,.mcbtn:focus-visible{outline:none;background:linear-gradient(color-mix(in srgb,var(--c,#7c5cff) 55%,#3a3a4a),color-mix(in srgb,var(--c,#7c5cff) 30%,#1c1c28));box-shadow:inset 3px 3px 0 #ffffff40,inset -3px -3px 0 #00000060,0 0 0 2px var(--c,#7c5cff),0 0 28px var(--c,#7c5cff)}
+.mcbtn:active{transform:translateY(2px)}
+.mcbtn:disabled{opacity:.45;pointer-events:none}
+.mcbtn i{font-style:normal;font-size:18px}
+.mcbtn.green{--c:var(--green)}.mcbtn.red{--c:var(--red)}.mcbtn.gold{--c:var(--gold)}.mcbtn.cyan{--c:var(--cyan)}.mcbtn.pink{--c:var(--pink)}
+.mcbtn.xl{min-height:64px;font-size:17px}
+.mcbtn.sm{min-height:42px;padding:8px 14px;font-size:11px;letter-spacing:2px}
+.mcbtn.sq{min-width:48px;min-height:48px;padding:0 12px}
+.mcbtn.ghost{background:#05010f99;--c:#ffffff55}
+.mcbtn .cnt{background:var(--pink);border-radius:10px;padding:2px 8px;font-size:11px;box-shadow:0 0 10px var(--pink)}
+.menuBtns{display:flex;flex-direction:column;gap:12px;width:min(420px,92vw)}
+.menuBtns .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.menuBtns .two .mcbtn{font-size:11px;letter-spacing:2px;padding:12px 8px}
+.who{font-size:11px;letter-spacing:2px;color:var(--dim);display:flex;align-items:center;gap:8px}
+.back{position:fixed;left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));min-height:40px;font-size:10px;padding:8px 12px}
+.glass{background:linear-gradient(160deg,#150838d9,#0a031cd9);backdrop-filter:blur(8px)}
+
+/* cabecera de pantallas internas */
+.shead{position:sticky;top:0;z-index:20;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;width:min(1100px,100%);margin:0 auto 14px;padding:8px 0}
+.shead h2{font-family:'Press Start 2P',monospace;font-size:clamp(14px,3.4vw,24px);text-align:center;color:#fff;text-shadow:0 0 12px var(--green),3px 3px 0 #0e3a17}
+.srvBar,.filters,.wgrid,.wizard,.howGrid{width:min(1100px,100%);margin-left:auto;margin-right:auto}
+.srvBar{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:12px;background:#05010fcc;border:1px solid #2f2058;font-family:system-ui,sans-serif;font-size:13px;margin-bottom:10px}
+.filters{display:flex;gap:6px;overflow-x:auto;margin-bottom:12px;scrollbar-width:none}
+.chipF{flex:none;padding:9px 14px;border-radius:20px;border:1.5px solid #3b2a6a;background:#0d0524cc;color:var(--dim);font-size:11px;font-weight:700;letter-spacing:2px;min-height:40px}
+.chipF.on{border-color:var(--green);color:#fff;box-shadow:0 0 12px #39ff8866;background:#0d2a1a}
+
+/* tarjetas de mundo */
+.wgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}
+.world{position:relative;border-radius:18px;overflow:hidden;background:#0a031ce6;border:2px solid color-mix(in srgb,var(--c) 45%,#2a1d4a);box-shadow:0 10px 30px #0008;display:flex;flex-direction:column;transition:transform .15s,box-shadow .15s}
+.world:hover{transform:translateY(-3px);box-shadow:0 0 26px color-mix(in srgb,var(--c) 45%,transparent)}
+.world .art{position:relative;height:120px;background:var(--art);image-rendering:pixelated;overflow:hidden}
+.world .art canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
+.world .mode{position:absolute;top:10px;left:10px}
+.world .state{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:20px;background:#05010fd9;font-size:10px;letter-spacing:2px;font-weight:900}
+.world .body{padding:14px;display:flex;flex-direction:column;gap:8px;flex:1}
+.world h4{font-size:17px;letter-spacing:1px;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.world .meta{font-family:system-ui,sans-serif;font-size:12px;color:var(--dim);display:flex;flex-wrap:wrap;gap:4px 12px}
+.world .people{display:flex;align-items:center;gap:4px;min-height:30px}
+.world .people .ava{width:26px;height:26px;font-size:12px;margin-left:-6px;border:2px solid #0a031c}
+.world .people .ava:first-child{margin-left:0}
+.world .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:auto}
+.world .acts .mcbtn{min-height:46px;font-size:11px;letter-spacing:2px;padding:8px}
+.world .acts .wide{grid-column:1/-1}
+.world .tools{display:flex;gap:8px}
+.world .tools .mcbtn{flex:1;min-height:40px;font-size:10px;letter-spacing:1px;padding:6px}
+.newCard{display:grid;place-items:center;min-height:300px;border:3px dashed #39ff8866;border-radius:18px;background:#0d2a1a55;color:var(--green);font-size:14px;letter-spacing:3px;font-weight:900;cursor:pointer;transition:.15s}
+.newCard:hover{background:#0d2a1aaa;box-shadow:0 0 26px #39ff8855}
+.newCard span{font-size:48px;display:block;text-align:center;margin-bottom:6px}
+
+/* asistente de nuevo mundo */
+.wizard{display:flex;flex-direction:column;gap:14px;max-width:860px}
+.step h3{display:flex;align-items:center;gap:10px}
+.num{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:6px;background:var(--green);color:#05010f;font-weight:900;font-size:13px;text-shadow:none;box-shadow:0 0 12px var(--green)}
+.modeInfo{margin-top:10px;min-height:22px}
+.createBar{position:sticky;bottom:max(10px,env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr 2fr;gap:10px;padding:10px;border-radius:16px;background:#05010fe6;border:1px solid #2f2058;backdrop-filter:blur(8px);z-index:5}
+.tile{font-family:Orbitron,sans-serif}
+
+/* cómo se juega */
+.howGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}
+.dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin-top:10px}
+.dlb{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 8px;border-radius:12px;border:1.5px solid #3b2a6a;background:#05010f99;text-decoration:none;color:#fff;transition:.15s}
+.dlb:hover{border-color:var(--cyan);box-shadow:0 0 14px #00f0ff55}
+.dlb span{font-size:26px}.dlb b{font-size:12px;letter-spacing:1px}.dlb small{font-family:system-ui;font-size:10px;color:var(--dim)}
+.steps{font-family:system-ui,sans-serif;font-size:14px;line-height:1.6;padding-left:22px;color:#e6dcff}
+.steps li{margin:6px 0}.steps.small{font-size:13px}
+.ctl{display:flex;flex-direction:column;gap:8px;font-family:system-ui,sans-serif;font-size:14px;color:#e6dcff}
+.k{display:inline-block;min-width:34px;text-align:center;padding:3px 7px;margin-right:8px;border-radius:6px;border:1px solid #7c5cff;background:#05010f;font-family:Orbitron;font-size:11px;font-weight:700;color:#fff;box-shadow:0 2px 0 #7c5cff}
+
+#loadingOv{position:fixed;inset:0;z-index:95;display:grid;place-items:center;background:#05010f66}
+.spin{width:54px;height:54px;border:5px solid #ffffff22;border-top-color:var(--green);border-radius:6px;animation:sp 1s steps(8) infinite;box-shadow:0 0 20px #39ff8855}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (max-width:560px){.wgrid,.howGrid{grid-template-columns:1fr}.world .art{height:96px}.createBar{grid-template-columns:1fr 1.6fr}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}

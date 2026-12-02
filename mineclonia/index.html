@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mineclonia — Neon Arcade</title>
+<meta name="description" content="Mineclonia en Neon Arcade: mundos de bloques con tus amigos. Crea mundos (supervivencia, creativo, hardcore), hostéalos e invita a tus amigos por su nombre.">
+<meta name="theme-color" content="#05010f">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Monoton&family=Orbitron:wght@500;700;900&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../comun/neon.css">
+<link rel="stylesheet" href="../comun/app.css">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<canvas id="bg3d"></canvas>
+<div id="vignette"></div>
+
+<!-- MENÚ PRINCIPAL -->
+<section id="s-menu" class="screen">
+  <div class="logoMC"><span class="blk">MINE</span><span class="blk b2">CLONIA</span></div>
+  <p class="tagline">MUNDOS DE BLOQUES · CON TUS AMIGOS · PC Y MÓVIL</p>
+  <div id="menuLogin" class="card2 glass hidden" style="--acc:var(--green);width:min(380px,92vw)">
+    <h3>ENTRA CON TU CUENTA</h3>
+    <form id="fLogin" class="stack">
+      <input class="in" id="lName" placeholder="Usuario" autocomplete="username" autocapitalize="off" spellcheck="false" required>
+      <input class="in" id="lPass" type="password" placeholder="Contraseña" autocomplete="current-password" required>
+      <div class="err" id="lErr"></div>
+      <button class="mcbtn green">ENTRAR</button>
+    </form>
+    <p class="muted" style="font-size:12px;margin-top:10px">Las cuentas las crea el admin de Neon Arcade.</p>
+  </div>
+  <nav id="menuBtns" class="menuBtns hidden">
+    <button class="mcbtn xl green" data-go="mundos"><i>▶</i> MIS MUNDOS</button>
+    <button class="mcbtn" data-go="nuevo"><i>✚</i> NUEVO MUNDO</button>
+    <button class="mcbtn" data-go="invit"><i>📩</i> INVITACIONES <b class="cnt hidden" id="mInv"></b></button>
+    <div class="two"><button class="mcbtn" data-go="como"><i>❓</i> CÓMO SE JUEGA</button><a class="mcbtn" href="../cuenta/"><i>👤</i> CUENTA</a></div>
+  </nav>
+  <div class="who" id="who"></div>
+  <a class="mcbtn ghost back" href="../">◀ NEON ARCADE</a>
+</section>
+
+<!-- MIS MUNDOS -->
+<section id="s-mundos" class="screen hidden">
+  <header class="shead"><button class="mcbtn sq" data-go="menu" aria-label="Volver">◀</button><h2>MIS MUNDOS</h2><button class="mcbtn green sm" data-go="nuevo">✚ NUEVO</button></header>
+  <div class="srvBar" id="srvBar"></div>
+  <div class="filters"><button class="chipF on" data-f="all">TODOS</button><button class="chipF" data-f="mine">MÍOS</button><button class="chipF" data-f="inv">INVITADO</button><button class="chipF" data-f="on">ENCENDIDOS</button></div>
+  <div id="wList" class="wgrid"></div>
+</section>
+
+<!-- NUEVO MUNDO -->
+<section id="s-nuevo" class="screen hidden">
+  <header class="shead"><button class="mcbtn sq" data-go="mundos" aria-label="Volver">◀</button><h2>NUEVO MUNDO</h2><span></span></header>
+  <form id="fNew" class="wizard">
+    <div class="step card2 glass"><h3><span class="num">1</span> NOMBRE</h3>
+      <div class="row" style="flex-wrap:nowrap"><input class="in" id="nName" maxlength="30" placeholder="Mi mundo épico" required><button type="button" class="mcbtn sq" id="nRandName" title="Nombre al azar">🎲</button></div></div>
+    <div class="step card2 glass"><h3><span class="num">2</span> MODO DE JUEGO</h3><div class="tiles" id="nMode"></div><p class="muted modeInfo" id="nModeInfo"></p></div>
+    <div class="step card2 glass"><h3><span class="num">3</span> TIPO DE MUNDO</h3><div class="tiles" id="nMap"></div>
+      <label class="f" style="margin-top:12px">SEMILLA (opcional: el mismo número da el mismo mundo)<div class="row" style="flex-wrap:nowrap"><input class="in" id="nSeed" maxlength="40" placeholder="Al azar"><button type="button" class="mcbtn sq" id="nRandSeed">🎲</button></div></label></div>
+    <div class="step card2 glass"><h3><span class="num">4</span> REGLAS</h3><div id="nOpts"></div></div>
+    <div class="createBar"><button type="button" class="mcbtn" data-go="mundos">CANCELAR</button><button class="mcbtn xl green" id="nGo">✚ CREAR MUNDO</button></div>
+    <div class="err" id="nErr" style="text-align:center"></div>
+  </form>
+</section>
+
+<!-- INVITACIONES -->
+<section id="s-invit" class="screen hidden">
+  <header class="shead"><button class="mcbtn sq" data-go="menu" aria-label="Volver">◀</button><h2>INVITACIONES</h2><span></span></header>
+  <div class="card2 glass" style="width:min(720px,100%);margin:0 auto"><div id="iList"></div></div>
+</section>
+
+<!-- CÓMO SE JUEGA -->
+<section id="s-como" class="screen hidden">
+  <header class="shead"><button class="mcbtn sq" data-go="menu" aria-label="Volver">◀</button><h2>CÓMO SE JUEGA</h2><span></span></header>
+  <div class="howGrid">
+    <div class="card2 glass" style="--acc:var(--cyan)"><h3>1 · INSTALA LUANTI (GRATIS)</h3>
+      <p class="muted">Mineclonia funciona con <b>Luanti</b>, un programa gratis y libre. Instálalo una vez:</p>
+      <div class="dl">
+        <a class="dlb" href="https://www.luanti.org/downloads/" target="_blank" rel="noopener"><span>🪟</span><b>Windows</b><small>luanti.org</small></a>
+        <a class="dlb" href="https://play.google.com/store/apps/details?id=net.minetest.minetest" target="_blank" rel="noopener"><span>🤖</span><b>Android</b><small>Google Play</small></a>
+        <a class="dlb" href="https://f-droid.org/packages/net.minetest.minetest/" target="_blank" rel="noopener"><span>📦</span><b>Android</b><small>F-Droid</small></a>
+        <a class="dlb" href="https://www.luanti.org/downloads/" target="_blank" rel="noopener"><span>🍎</span><b>Mac</b><small>luanti.org</small></a>
+        <a class="dlb" href="https://flathub.org/apps/org.luanti.luanti" target="_blank" rel="noopener"><span>🐧</span><b>Linux</b><small>Flathub</small></a>
+      </div>
+      <p class="muted" style="font-size:12px;margin-top:8px">iPhone/iPad: de momento no hay app oficial de Luanti.</p></div>
+    <div class="card2 glass" style="--acc:var(--green)"><h3>2 · ENTRA EN UN MUNDO</h3>
+      <ol class="steps">
+        <li>En <b>Mis mundos</b>, pulsa <b>HOSTEAR</b> (si está apagado) y espera la luz verde.</li>
+        <li>Pulsa <b>JUGAR</b> y copia la <b>dirección</b> y el <b>puerto</b>.</li>
+        <li>Abre Luanti → pestaña <b>Unirse a partida</b> (Join Game).</li>
+        <li>Pega dirección y puerto. Nombre: <b>tu usuario de Neon Arcade</b>. Contraseña: <b>la misma de aquí</b>.</li>
+        <li>Pulsa <b>Conectar</b>. La primera vez descarga Mineclonia sola.</li>
+      </ol></div>
+    <div class="card2 glass" style="--acc:var(--pink)"><h3>📱 MODO MÓVIL (TÁCTIL)</h3>
+      <div class="ctl">
+        <div><span class="k">🕹</span>Joystick a la izquierda para andar</div>
+        <div><span class="k">👆</span>Arrastra a la derecha para mirar</div>
+        <div><span class="k">⏱</span>Mantén pulsado para picar / pegar</div>
+        <div><span class="k">👉</span>Toque corto para poner bloques / usar</div>
+        <div><span class="k">⬆</span>Botones en pantalla: saltar, agacharse, inventario, chat</div>
+      </div>
+      <p class="muted" style="font-size:12px;margin-top:8px">El modo táctil se pone solo en el móvil y la tablet. Pon el móvil en horizontal.</p></div>
+    <div class="card2 glass" style="--acc:var(--gold)"><h3>⌨ CONTROLES EN PC</h3>
+      <div class="ctl">
+        <div><span class="k">WASD</span>Andar · <span class="k">Espacio</span> saltar</div>
+        <div><span class="k">Ctrl</span>Correr · <span class="k">Shift</span> agacharse</div>
+        <div><span class="k">E</span>Inventario · <span class="k">Q</span> tirar objeto</div>
+        <div><span class="k">T</span>Chat · <span class="k">F5</span> cámara · <span class="k">V</span> minimapa</div>
+        <div><span class="k">Clic izq.</span>Picar · <span class="k">Clic der.</span> poner / usar</div>
+      </div></div>
+    <div class="card2 glass" style="--acc:var(--violet)"><h3>🐉 CÓMO PASÁRSELO</h3>
+      <p class="muted">Arriba a la derecha verás tu objetivo. Escribe <b>/guia</b> en el chat para ver la lista entera:</p>
+      <ol class="steps small"><li>Madera → mesa de trabajo → pico de piedra</li><li>Hierro → diamantes</li><li>Portal del Nether (10 obsidianas)</li><li>Varas de blaze + perlas de ender → ojos de ender</li><li>Encuentra la fortaleza → entra en el End</li><li><b>Derrota al Ender Dragon</b> 🏆</li></ol></div>
+    <div class="card2 glass" style="--acc:var(--red)"><h3>☠ MODOS</h3>
+      <div class="ctl">
+        <div><span class="k" style="--c:var(--green)">🌲</span><b>Supervivencia</b>: recoge, fabrica y sobrevive</div>
+        <div><span class="k">🎨</span><b>Creativo</b>: todos los bloques, volar, sin daño</div>
+        <div><span class="k">☠</span><b>Hardcore</b>: muy difícil y <b>una sola vida</b></div>
+        <div><span class="k">🔥</span><b>Extremo</b>: difícil y pierdes todo al morir</div>
+        <div><span class="k">🌸</span><b>Pacífico</b>: sin monstruos</div>
+      </div></div>
+  </div>
+</section>
+
+<div id="loadingOv" class="hidden"><div class="spin"></div></div>
+<script async src="https://cdn.jsdelivr.net/npm/es-module-shims@1.10.0/dist/es-module-shims.js" crossorigin="anonymous"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -20,7 +20,7 @@ export function modal(html, { acc } = {}) {
   return { el: m.querySelector('.card2'), close };
 }
 
-export const ava = (u, big) => `<span class="ava${big ? ' big' : ''}" style="--c:${esc(u?.color || '#00f0ff')}">${esc((u?.name || '?')[0].toUpperCase())}</span>`;
+export const ava = (u, big) => `<span class="ava${big ? ' lg' : ''}" style="--c:${esc(u?.color || '#00f0ff')}">${esc((u?.name || '?')[0].toUpperCase())}</span>`;
 export const ago = ts => { if (!ts) return 'nunca'; const s = (Date.now() - ts) / 1000; return s < 60 ? 'ahora' : s < 3600 ? `hace ${Math.floor(s / 60)} min` : s < 86400 ? `hace ${Math.floor(s / 3600)} h` : `hace ${Math.floor(s / 86400)} d`; };
 
 // barra superior: logo + extra + cuenta + buzón

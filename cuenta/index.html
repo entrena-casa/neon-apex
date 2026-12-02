@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mi cuenta — Neon Arcade</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Monoton&family=Orbitron:wght@500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../comun/neon.css">
+<link rel="stylesheet" href="../comun/app.css">
+<style>
+  body{background:radial-gradient(ellipse at 20% -10%,#3a0d6a 0%,transparent 55%),radial-gradient(ellipse at 100% 100%,#0a3a5a55 0%,transparent 50%),#05010f;min-height:100vh}
+  #login{min-height:calc(100vh - 62px);display:grid;place-items:center;padding:20px}
+  #login .card2{width:min(420px,100%);text-align:center}
+  #login .title{font-size:clamp(40px,10vw,64px);margin-bottom:6px}
+  .hero{display:flex;align-items:center;gap:16px;margin:6px 0 16px}
+  .hero h1{font-size:clamp(20px,4vw,30px);letter-spacing:3px}
+  .colors{display:flex;gap:10px;flex-wrap:wrap}
+  .colors button{width:40px;height:40px;border-radius:50%;border:3px solid transparent;background:var(--c);box-shadow:0 0 10px var(--c)}
+  .colors button.on{border-color:#fff}
+  .sugg{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  table{width:100%;border-collapse:collapse;font-family:system-ui,sans-serif;font-size:14px}
+  td,th{padding:10px 8px;border-bottom:1px solid #ffffff10;text-align:left}
+  th{font-family:Orbitron;font-size:10px;letter-spacing:2px;color:var(--dim)}
+  .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+  @media (max-width:640px){.hideM{display:none}}
+</style>
+</head>
+<body>
+<section id="login" class="hidden">
+  <div class="card2" style="--acc:var(--pink)">
+    <h1 class="title" style="--acc:var(--pink)">ENTRAR</h1>
+    <p class="muted" style="margin-bottom:18px">Tu cuenta de Neon Arcade sirve para todos los juegos y para tus mundos de Mineclonia.</p>
+    <form id="fLogin" class="stack">
+      <label class="f">USUARIO<input class="in" id="lName" autocomplete="username" autocapitalize="off" spellcheck="false" required></label>
+      <label class="f">CONTRASEÑA<input class="in" id="lPass" type="password" autocomplete="current-password" required></label>
+      <div class="err" id="lErr"></div>
+      <button class="btn pink full">ENTRAR</button>
+    </form>
+    <p class="muted" style="margin-top:16px;font-size:12px">¿No tienes cuenta? Las crea el admin de Neon Arcade: pídesela.</p>
+  </div>
+</section>
+
+<section id="app" class="wrap hidden">
+  <div class="hero"><span id="hAva"></span><div><h1 id="hName"></h1><div class="muted" id="hSub"></div></div></div>
+  <nav class="tabs" id="tabs">
+    <button class="tab" data-t="amigos" style="--acc:var(--cyan)">👥 AMIGOS</button>
+    <button class="tab" data-t="buzon" style="--acc:var(--pink)">🔔 BUZÓN<span class="n hidden" id="nUnread"></span></button>
+    <a class="tab" href="../mineclonia/" style="--acc:var(--green);text-decoration:none">⛏ MIS MUNDOS</a>
+    <button class="tab hidden" data-t="admin" style="--acc:var(--gold)">👑 ADMIN</button>
+    <button class="tab" data-t="ajustes" style="--acc:var(--violet)">⚙ AJUSTES</button>
+  </nav>
+
+  <div id="t-amigos" class="tpane grid2">
+    <div class="card2" style="--acc:var(--cyan)"><h3>AÑADIR AMIGO</h3>
+      <form id="fFriend" class="stack"><label class="f">NOMBRE DE USUARIO<input class="in" id="frName" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="Escribe su nombre…"></label>
+        <div class="sugg" id="frSugg"></div><div class="err" id="frErr"></div><button class="btn full">AÑADIR</button></form>
+      <p class="muted" style="margin-top:12px;font-size:12px">Tus amigos salen con un toque para invitarlos a salas de los juegos y a tus mundos de Mineclonia.</p></div>
+    <div class="card2" style="--acc:var(--cyan)"><h3>MIS AMIGOS</h3><div id="frList"></div></div>
+  </div>
+
+  <div id="t-buzon" class="tpane hidden"><div class="card2" style="--acc:var(--pink)"><h3>INVITACIONES Y AVISOS</h3><div id="inList"></div></div></div>
+
+  <div id="t-admin" class="tpane hidden stack">
+    <div class="grid2">
+      <div class="card2" style="--acc:var(--gold)"><h3>CREAR CUENTA</h3>
+        <form id="fUser" class="stack">
+          <label class="f">NOMBRE DE USUARIO (3-20: letras, números, _ -)<input class="in" id="uName" autocapitalize="off" autocomplete="off" spellcheck="false" pattern="[A-Za-z0-9_\-]{3,20}" required></label>
+          <label class="f">CONTRASEÑA<div class="row" style="flex-wrap:nowrap"><input class="in" id="uPass" autocomplete="new-password" minlength="6" required><button type="button" class="btn tiny gold" id="uGen">🎲</button></div></label>
+          <label class="sw">Hacerle admin <small></small><input type="checkbox" id="uAdmin"></label>
+          <div class="err" id="uErr"></div><button class="btn gold full">CREAR CUENTA</button>
+        </form></div>
+      <div class="card2" style="--acc:var(--gold)"><h3>RESUMEN</h3><div id="adStats" class="muted"></div></div>
+    </div>
+    <div class="card2" style="--acc:var(--gold)"><h3>CUENTAS</h3><div style="overflow-x:auto"><table><thead><tr><th>JUGADOR</th><th class="hideM">ÚLTIMA VEZ</th><th class="hideM">MUNDOS</th><th></th></tr></thead><tbody id="uList"></tbody></table></div></div>
+    <div class="card2" style="--acc:var(--gold)"><h3>TODOS LOS MUNDOS</h3><div id="wAll"></div></div>
+  </div>
+
+  <div id="t-ajustes" class="tpane hidden grid2">
+    <div class="card2" style="--acc:var(--violet)"><h3>TU COLOR</h3><div class="colors" id="colors"></div></div>
+    <div class="card2" style="--acc:var(--violet)"><h3>CAMBIAR CONTRASEÑA</h3>
+      <form id="fPass" class="stack"><label class="f">ACTUAL<input class="in" type="password" id="pOld" autocomplete="current-password" required></label>
+        <label class="f">NUEVA (mín. 6)<input class="in" type="password" id="pNew" autocomplete="new-password" minlength="6" required></label>
+        <div class="err" id="pErr"></div><button class="btn violet full">GUARDAR</button>
+        <p class="muted" style="font-size:12px">También cambia la contraseña para entrar en Mineclonia.</p></form></div>
+    <div class="card2" style="--acc:var(--violet)"><h3>SESIÓN</h3><button class="btn red full" id="bOut">CERRAR SESIÓN</button></div>
+  </div>
+</section>
+
+<script type="module">
+import { C, esc, say, modal, ava, ago, topbar, h } from '../comun/ui.js';
+const $ = id => document.getElementById(id);
+const COLORS = ['#00f0ff', '#ff2bd6', '#39ff88', '#ffd200', '#ff8a1a', '#9d4dff', '#ff2a4d'];
+const tb = topbar('../');
+
+function show() {
+  const u = C.me();
+  $('login').classList.toggle('hidden', !!u); $('app').classList.toggle('hidden', !u);
+  if (!u) return;
+  $('hAva').innerHTML = ava(u, true); $('hName').textContent = u.name;
+  $('hSub').textContent = u.admin ? '👑 Admin de Neon Arcade' : 'Jugador de Neon Arcade';
+  document.querySelector('[data-t=admin]').classList.toggle('hidden', !u.admin);
+  go(location.hash.slice(1) || 'amigos');
+}
+function go(t) {
+  if (t === 'admin' && !C.me()?.admin) t = 'amigos';
+  if (!document.getElementById('t-' + t)) t = 'amigos';
+  document.querySelectorAll('.tpane').forEach(p => p.classList.toggle('hidden', p.id !== 't-' + t));
+  document.querySelectorAll('.tab[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+  history.replaceState(null, '', '#' + t);
+  ({ amigos: loadFriends, buzon: loadInbox, admin: loadAdmin, ajustes: loadSettings })[t]?.();
+}
+$('tabs').onclick = e => { const b = e.target.closest('[data-t]'); if (b) go(b.dataset.t); };
+addEventListener('hashchange', () => C.me() && go(location.hash.slice(1)));
+
+$('fLogin').onsubmit = async e => {
+  e.preventDefault(); $('lErr').textContent = '';
+  try { await C.login($('lName').value.trim(), $('lPass').value); say('¡Hola, ' + esc(C.me().name) + '!'); show(); }
+  catch (er) { $('lErr').textContent = er.message; }
+};
+
+// ---- amigos ----
+async function loadFriends() {
+  const list = $('frList');
+  try {
+    const fs = await C.api.friends();
+    list.innerHTML = fs.length ? fs.map(f => `<div class="li">${ava(f)}<div class="grow"><div class="t">${esc(f.name)}</div><div class="s"><span class="dot ${f.online ? 'on' : ''}" style="display:inline-block;margin-right:6px"></span>${f.online ? 'conectado' : 'visto ' + ago(f.last)}</div></div><button class="btn tiny red" data-del="${esc(f.name)}">QUITAR</button></div>`).join('')
+      : `<div class="empty"><div class="big2">👥</div>Aún no tienes amigos añadidos.<br>Escribe el nombre de usuario de un amigo para añadirlo.</div>`;
+  } catch (e) { list.innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+}
+$('frList').onclick = async e => { const b = e.target.closest('[data-del]'); if (!b) return; await C.api.delFriend(b.dataset.del).catch(() => {}); loadFriends(); };
+let sT = 0;
+$('frName').oninput = () => { clearTimeout(sT); const q = $('frName').value.trim(); if (q.length < 1) { $('frSugg').innerHTML = ''; return; }
+  sT = setTimeout(async () => { const r = await C.api.search(q).catch(() => []); $('frSugg').innerHTML = r.filter(x => x.name !== C.me().name).map(x => `<button type="button" class="btn tiny" style="--c:${esc(x.color)}" data-s="${esc(x.name)}">${esc(x.name)}</button>`).join(''); }, 250); };
+$('frSugg').onclick = e => { const b = e.target.closest('[data-s]'); if (b) { $('frName').value = b.dataset.s; $('frSugg').innerHTML = ''; } };
+$('fFriend').onsubmit = async e => { e.preventDefault(); $('frErr').textContent = '';
+  try { await C.api.addFriend($('frName').value.trim()); say('👥 Amigo añadido'); $('frName').value = ''; $('frSugg').innerHTML = ''; loadFriends(); } catch (er) { $('frErr').textContent = er.message; } };
+
+// ---- buzón ----
+async function loadInbox() {
+  try {
+    const l = await C.api.inbox();
+    $('inList').innerHTML = l.length ? l.map(n => `<a class="li" href="${C.link(n)}" style="text-decoration:none;${n.seen ? 'opacity:.65' : ''}"><span style="font-size:24px">${{ mundo: '⛏', sala: '🎮', amigo: '👥' }[n.kind] || '📩'}</span><div class="grow"><div class="t" style="font-weight:400">${C.describe(n)}</div><div class="s">${ago(n.ts)}${n.seen ? '' : ' · <b style="color:var(--pink)">NUEVO</b>'}</div></div><span class="btn tiny">IR ▸</span></a>`).join('')
+      : `<div class="empty"><div class="big2">📭</div>No tienes invitaciones.</div>`;
+    if (l.some(n => !n.seen)) { await C.api.seen().catch(() => {}); tb.paint(0); }
+    $('nUnread').classList.add('hidden');
+  } catch (e) { $('inList').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+}
+
+// ---- admin ----
+const genPass = () => { const w = ['neon', 'rayo', 'pixel', 'turbo', 'lava', 'bloque', 'cometa', 'dragon', 'nube', 'tigre']; return w[Math.random() * w.length | 0] + '-' + w[Math.random() * w.length | 0] + '-' + (10 + Math.random() * 90 | 0); };
+$('uGen').onclick = () => { $('uPass').value = genPass(); };
+$('fUser').onsubmit = async e => {
+  e.preventDefault(); $('uErr').textContent = '';
+  const name = $('uName').value.trim(), pass = $('uPass').value;
+  try {
+    await C.api.newUser(name, pass, $('uAdmin').checked);
+    $('fUser').reset();
+    const m = modal(`<h3>✅ CUENTA CREADA</h3><p class="muted">Pásale estos datos a tu amigo. Sirven para la web y para entrar en Mineclonia.</p>
+      <div class="stack" style="margin:14px 0"><div class="copy"><code>${esc(name)}</code></div><div class="copy"><code>${esc(pass)}</code></div>
+      <div class="copy"><code>${esc(C.SITE)}cuenta/</code></div></div>
+      <div class="row"><button class="btn green" id="cpAll">COPIAR TODO</button><button class="btn" data-close>VALE</button></div>`, { acc: 'var(--green)' });
+    m.el.querySelector('#cpAll').onclick = () => { navigator.clipboard?.writeText(`Neon Arcade\nWeb: ${C.SITE}cuenta/\nUsuario: ${name}\nContraseña: ${pass}`); say('📋 Copiado'); };
+    loadAdmin();
+  } catch (er) { $('uErr').textContent = er.message; }
+};
+async function loadAdmin() {
+  try {
+    const [us, ws] = await Promise.all([C.api.users(), C.api.allWorlds()]);
+    const on = ws.filter(w => w.status === 'encendido');
+    $('adStats').innerHTML = `<div class="li"><span style="font-size:24px">👤</span><div class="grow"><div class="t">${us.length} cuentas</div><div class="s">${us.filter(u => u.last && Date.now() - u.last < 600000).length} conectadas ahora</div></div></div>
+      <div class="li"><span style="font-size:24px">⛏</span><div class="grow"><div class="t">${ws.length} mundos</div><div class="s">${on.length} encendidos · ${on.reduce((s, w) => s + w.players.length, 0)} jugando</div></div></div>`;
+    $('uList').innerHTML = us.map(u => `<tr><td><span class="row" style="justify-content:flex-start;flex-wrap:nowrap">${ava(u)}<b>${esc(u.name)}</b>${u.admin ? ' <span class="badge" style="--c:var(--gold)">ADMIN</span>' : ''}</span></td>
+      <td class="hideM muted">${ago(u.last)}</td><td class="hideM muted">${u.worlds}</td>
+      <td><div class="acts"><button class="btn tiny" data-a="pass" data-n="${esc(u.name)}">🔑</button><button class="btn tiny gold" data-a="adm" data-n="${esc(u.name)}" title="Dar/quitar admin">👑</button>${u.name === C.me().name ? '' : `<button class="btn tiny red" data-a="del" data-n="${esc(u.name)}">🗑</button>`}</div></td></tr>`).join('');
+    $('wAll').innerHTML = ws.length ? ws.map(w => `<div class="li"><span class="dot ${w.status === 'encendido' ? 'on' : w.status === 'apagado' ? '' : 'mid'}"></span><div class="grow"><div class="t">${esc(w.name)}</div><div class="s">de ${esc(w.owner)} · ${esc(w.mode)} · ${w.members.length} invitados${w.players.length ? ' · jugando: ' + w.players.map(esc).join(', ') : ''}</div></div></div>`).join('') : '<div class="empty">Nadie ha creado mundos todavía.</div>';
+  } catch (e) { $('adStats').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+}
+$('uList').onclick = async e => {
+  const b = e.target.closest('[data-a]'); if (!b) return; const n = b.dataset.n;
+  if (b.dataset.a === 'del') {
+    const m = modal(`<h3 style="color:var(--red)">¿BORRAR A ${esc(n)}?</h3><p class="muted">Se borran su cuenta, sus mundos y sus invitaciones. No se puede deshacer.</p><div class="row" style="margin-top:14px"><button class="btn red" id="yes">BORRAR</button><button class="btn" data-close>CANCELAR</button></div>`, { acc: 'var(--red)' });
+    m.el.querySelector('#yes').onclick = async () => { try { await C.api.delUser(n); say('🗑 Borrado'); } catch (er) { say(esc(er.message)); } m.close(); loadAdmin(); };
+  } else if (b.dataset.a === 'pass') {
+    const p = genPass();
+    const m = modal(`<h3>🔑 NUEVA CONTRASEÑA PARA ${esc(n)}</h3><label class="f">CONTRASEÑA<input class="in" id="np" value="${p}" minlength="6"></label><div class="err" id="npE"></div><div class="row" style="margin-top:12px"><button class="btn gold" id="yes">CAMBIAR</button><button class="btn" data-close>CANCELAR</button></div>`, { acc: 'var(--gold)' });
+    m.el.querySelector('#yes').onclick = async () => { try { await C.api.setPass(n, m.el.querySelector('#np').value); navigator.clipboard?.writeText(m.el.querySelector('#np').value); say('🔑 Cambiada y copiada'); m.close(); } catch (er) { m.el.querySelector('#npE').textContent = er.message; } };
+  } else if (b.dataset.a === 'adm') { try { await C.api.toggleAdmin(n); loadAdmin(); } catch (er) { say(esc(er.message)); } }
+};
+
+// ---- ajustes ----
+function loadSettings() {
+  $('colors').innerHTML = COLORS.map(c => `<button style="--c:${c}" data-c="${c}" class="${C.me().color === c ? 'on' : ''}"></button>`).join('');
+}
+$('colors').onclick = async e => { const b = e.target.closest('[data-c]'); if (!b) return; await C.api.color(b.dataset.c).catch(() => {}); await C.refresh(); loadSettings(); show(); };
+$('fPass').onsubmit = async e => { e.preventDefault(); $('pErr').textContent = '';
+  try { await C.api.pass($('pOld').value, $('pNew').value); $('fPass').reset(); say('🔑 Contraseña cambiada'); } catch (er) { $('pErr').textContent = er.message; } };
+$('bOut').onclick = async () => { await C.logout(); show(); };
+
+C.onChange(show);
+show();
+if (C.logged()) C.refresh().then(d => { if (d?.unread) { $('nUnread').textContent = d.unread; $('nUnread').classList.remove('hidden'); } });
+</script>
+</body>
+</html>

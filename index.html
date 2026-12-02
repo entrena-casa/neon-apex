@@ -11,8 +11,9 @@
 <meta property="og:description" content="Carreras, tiros, tanques, serpientes, fútbol con coches y aventuras. Solo o con amigos, en el móvil y el PC.">
 <meta property="og:type" content="website">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Monoton&family=Orbitron:wght@500;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Monoton&family=Orbitron:wght@500;700;900&family=Press+Start+2P&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="comun/neon.css">
+<link rel="stylesheet" href="comun/app.css">
 <style>
   html,body{overflow:auto;touch-action:auto;height:auto;min-height:100%}
   body{background:radial-gradient(ellipse at 50% -10%,#3a0d6a 0%,#05010f 55%) fixed,#05010f}
@@ -39,6 +40,18 @@
   footer{text-align:center;font-size:11px;letter-spacing:2px;color:#7a6aa8;padding:10px 16px 40px;line-height:2}
   footer b{color:var(--cyan)}
   .soon{opacity:.55;pointer-events:none}
+  header{padding-top:26px}
+  .feat{position:relative;display:block;width:min(1200px,calc(100% - 32px));margin:0 auto 22px;border-radius:22px;overflow:hidden;border:2px solid #39ff8866;box-shadow:0 0 40px #39ff8833;text-decoration:none;color:#fff;aspect-ratio:21/8;min-height:260px;transition:transform .2s,box-shadow .2s}
+  .feat:hover{transform:translateY(-3px);box-shadow:0 0 60px #39ff8866}
+  .feat img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform 6s}
+  .feat:hover img{transform:scale(1.06)}
+  .feat::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#05010ff2 0%,#05010fb3 40%,transparent 75%)}
+  .featIn{position:absolute;z-index:1;left:0;top:0;bottom:0;width:min(560px,100%);padding:28px;display:flex;flex-direction:column;justify-content:center;gap:10px}
+  .featIn h2{font-family:'Press Start 2P',Monoton,monospace;font-size:clamp(22px,4vw,44px);text-shadow:0 0 14px #39ff88,4px 4px 0 #0e3a17}
+  .featIn p{font-family:system-ui,sans-serif;font-size:15px;line-height:1.5;color:#e6dcff}
+  .featIn .btn{align-self:flex-start;margin-top:4px}
+  .featIn .tag{align-self:flex-start;display:inline-block;margin-right:6px}
+  @media (max-width:640px){.feat{aspect-ratio:auto;min-height:340px}.feat::after{background:linear-gradient(0deg,#05010ff2 30%,#05010f66 100%)}.featIn{justify-content:flex-end;padding:18px}}
 </style>
 <script src="comun/edad.js" defer></script>
 </head>
@@ -48,18 +61,28 @@
   <h1 class="title" style="--acc:var(--pink)">NEON <span style="text-shadow:0 0 6px #fff,0 0 16px var(--cyan),0 0 40px var(--cyan),0 0 80px var(--cyan)">ARCADE</span></h1>
   <p class="sub">JUEGOS NEÓN · GRATIS · MÓVIL Y PC · CON AMIGOS</p>
 </header>
+<a class="feat" href="mineclonia/">
+  <img src="mineclonia/img/captura1.webp" alt="Mineclonia" loading="lazy">
+  <div class="featIn"><div><span class="tag new">NUEVO</span> <span class="tag mp">MULTIJUGADOR</span></div>
+    <h2>MINECLONIA</h2><p>Mundos de bloques con tus amigos: supervivencia, creativo y <b>hardcore</b>. Crea tu mundo, hostéalo e invita a tus amigos por su nombre. Hasta derrotar al dragón.</p>
+    <span class="btn green">⛏ JUGAR</span></div>
+</a>
 <div class="chips" id="chips">
   <button class="chip on" data-f="all">TODOS</button>
   <button class="chip" data-f="mp">🌐 MULTIJUGADOR</button>
   <button class="chip" data-f="st">📖 CON HISTORIA</button>
   <button class="chip" data-f="ar">🕹 ARCADE</button>
   <button class="chip" data-f="ca">🏎 CARRERAS</button>
+  <button class="chip" data-f="mc">⛏ MUNDO ABIERTO</button>
 </div>
 <main id="list"></main>
-<footer>Todo se juega en el navegador, sin descargar nada. Tu progreso se guarda en este aparato.<br>En los juegos multijugador: uno crea la sala y los demás entran con el <b>código de 5 letras</b>.</footer>
+<footer>Casi todo se juega en el navegador, sin descargar nada (Mineclonia usa la app gratis Luanti). Con tu cuenta de Neon Arcade invitas a tus amigos por su nombre.<br>En los juegos multijugador: uno crea la sala y los demás entran con el <b>código de 5 letras</b>.</footer>
 <script type="module">
 import { store } from './comun/lib.js';
+import { topbar } from './comun/ui.js';
+topbar('./', '<span class="hideS" style="font-size:10px;letter-spacing:3px;color:var(--dim)">13 JUEGOS</span>');
 const GAMES = [
+  { id: 'mineclonia', url: 'mineclonia/', name: 'MINECLONIA', c: '#39ff88', tags: ['mc', 'mp'], desc: 'Mundos de bloques con tus amigos. Supervivencia, creativo y hardcore, en PC y móvil. Crea, hostea e invita por nombre de usuario.' },
   { id: 'apex', url: 'apex/', name: 'NEON APEX', c: '#00f0ff', tags: ['ca', 'mp'], desc: 'Carreras 3D con derrapes, miniturbo, rebufo y 10 circuitos. Campeonatos, contrarreloj con fantasma y salas con amigos.', rec: () => { try { const s = JSON.parse(localStorage.getItem('apex.save.v1') || 'null'); return s && s.credits != null ? '◆ ' + s.credits.toLocaleString('es-ES') : ''; } catch (e) { return ''; } } },
   { id: 'arena', url: 'juegos/arena/', name: 'NEON ARENA', c: '#ff2bd6', tags: ['ar', 'mp'], desc: 'Tiros cenitales: todos contra todos u oleadas en equipo con jefes. Armas, escudos y esquivas.', rec: () => { const b = store.get('arena.best', null); return b && b.wave ? 'OLEADA ' + b.wave : ''; } },
   { id: 'tanques', url: 'juegos/tanques/', name: 'TANQUES REBOTE', c: '#39ff88', tags: ['ar', 'mp'], desc: 'Laberinto nuevo cada ronda y balas que rebotan. Un impacto y fuera. 20 misiones o batalla con amigos.', rec: () => { const b = store.get('tanques.prog', null); return b && b.lvl > 1 ? 'MISIÓN ' + b.lvl : ''; } },
@@ -73,7 +96,7 @@ const GAMES = [
   { id: 'pulso', url: 'juegos/pulso/', name: 'PULSO', c: '#ff2bd6', tags: ['ar'], desc: 'Esquiva láseres, muros y bombas al ritmo de la música. 5 canciones synthwave, cada una más rápida.', rec: () => { const b = store.get('pulso.save', null); return b && b.unlocked > 1 ? 'NIVEL ' + Math.min(5, b.unlocked) : ''; } },
   { id: 'rider', url: 'https://entrena-casa.github.io/neon-heist/', name: 'NEON RIDER', c: '#9d4dff', tags: ['ca', 'mp'], desc: 'Mundo abierto en moto neón: carreras callejeras, garajes, policía, bandas y multijugador.' },
 ];
-const NEW = ['arena', 'tanques', 'snake', 'futbol', 'eco', 'turno', 'faro', 'orbita', 'dungeon', 'pulso'];
+const NEW = ['mineclonia', 'arena', 'tanques', 'snake', 'futbol', 'eco', 'turno', 'faro', 'orbita', 'dungeon', 'pulso'];
 const list = document.getElementById('list');
 for (const g of GAMES) {
   const a = document.createElement('a'); a.className = 'card'; a.href = g.url; a.style.setProperty('--c', g.c); a.dataset.tags = g.tags.join(' ');
@@ -89,6 +112,11 @@ document.getElementById('chips').onclick = e => {
 };
 // miniaturas animadas de cada juego
 const P = {
+  mineclonia(g, W, H, t) { const sk = g.createLinearGradient(0, 0, 0, H); sk.addColorStop(0, '#3a6aff'); sk.addColorStop(1, '#ff9adf'); g.fillStyle = sk; g.fillRect(0, 0, W, H);
+    const B = 24, off = (t * 12) % B; for (let i = -1; i < W / B + 2; i++) { const x = i * B - off, n = i + Math.floor(t * 12 / B); const h = 4 + Math.round(Math.sin(n * 0.7) * 1.5 + Math.sin(n * 0.23) * 2);
+      for (let k = 0; k < h; k++) { const y = H - (k + 1) * B; g.fillStyle = k === h - 1 ? '#4caf34' : k > h - 4 ? '#8a5a32' : '#6d6d76'; g.fillRect(x, y, B - 1, B - 1); if (k === h - 1) { g.fillStyle = '#62c94a'; g.fillRect(x, y, B - 1, 6); } if (k < h - 4 && (n * 7 + k) % 9 === 0) { g.fillStyle = '#00f0ff'; g.shadowColor = '#00f0ff'; g.shadowBlur = 10; g.fillRect(x + 7, y + 7, 9, 9); g.shadowBlur = 0; } }
+      if (n % 5 === 0) { const y = H - h * B; g.fillStyle = '#6b4424'; g.fillRect(x + 8, y - 3 * B, 8, 3 * B); g.fillStyle = '#2f8f3a'; g.fillRect(x - B, y - 5 * B, 3 * B - 1, 2 * B); } }
+    g.fillStyle = '#fff'; g.font = '900 22px Orbitron'; g.textAlign = 'center'; g.shadowColor = '#39ff88'; g.shadowBlur = 16; g.fillText('⛏', W / 2 + Math.sin(t * 2) * 6, 60); g.shadowBlur = 0; },
   apex(g, W, H, t) { g.fillStyle = '#05010f'; g.fillRect(0, 0, W, H); const hz = H * 0.42; const sky = g.createLinearGradient(0, 0, 0, hz); sky.addColorStop(0, '#05010f'); sky.addColorStop(1, '#6a0a48'); g.fillStyle = sky; g.fillRect(0, 0, W, hz); g.fillStyle = '#ff2bd6'; g.beginPath(); g.arc(W / 2, hz, 60, Math.PI, 0); g.fill(); for (let i = 0; i < 6; i++) { g.fillStyle = '#05010f'; g.fillRect(W / 2 - 70, hz - 8 - i * 9, 140, 3); }
     g.strokeStyle = '#00f0ff'; g.lineWidth = 2; for (let i = -10; i <= 10; i++) { g.beginPath(); g.moveTo(W / 2 + i * 8, hz); g.lineTo(W / 2 + i * 120, H); g.stroke(); } for (let k = 0; k < 10; k++) { const z = ((k + t * 2) % 10) / 10, y = hz + (H - hz) * z * z; g.globalAlpha = z; g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); } g.globalAlpha = 1;
     const x = W / 2 + Math.sin(t * 1.3) * 60; g.fillStyle = '#05010f'; g.fillRect(x - 40, H - 70, 80, 36); g.strokeStyle = '#ff2bd6'; g.lineWidth = 3; g.strokeRect(x - 40, H - 70, 80, 36); g.fillStyle = '#ff2a4d'; g.fillRect(x - 34, H - 58, 16, 6); g.fillRect(x + 18, H - 58, 16, 6); },
