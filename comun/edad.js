@@ -6,13 +6,15 @@
   'use strict';
   var EDAD_MAX = 16;          // más de 16 => bloqueo
   var CADA_MS = 1540;         // revisión cada 1,54 s
-  var SEGUIDAS = 1;           // basta con verlo 1 vez
+  var LECTURAS = 5;           // decide con la mediana de las últimas 5 lecturas buenas
+  var MINIMO = 3;             // y necesita al menos 3
+  var CLARO = 30;             // una sola lectura > 30 ya es un adulto claro
   var MENSAJE_MS = 7000;      // tiempo del mensaje antes del vídeo
   var VIDEO = (document.currentScript ? document.currentScript.src.replace(/edad\.js.*$/, '') : '/comun/') + 'media/entretenimiento.mp4';
   var CDN = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/';
   var dbg = /#dbg/.test(location.hash);
 
-  var video, timer, bloqueado = false, seguidas = 0;
+  var video, timer, bloqueado = false, ultimas = [];
   // iPad/iPhone: el detector en la GPU junto al juego 3D puede colgar Safari → CPU, más despacio y arranque retrasado
   var IOS = /iP(ad|hone|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
@@ -43,9 +45,12 @@
 
   function lee() {
     if (!video || video.readyState < 2) return Promise.resolve(null);
-    return faceapi.detectAllFaces(video, new faceapi.TinyFaceDetectorOptions({ inputSize: IOS ? 160 : 224, scoreThreshold: 0.5 }))
+    var vw = video.videoWidth || 640;
+    return faceapi.detectAllFaces(video, new faceapi.TinyFaceDetectorOptions({ inputSize: IOS ? 224 : 320, scoreThreshold: 0.6 }))
       .withAgeAndGender().then(function (r) {
-        return r.length ? Math.max.apply(null, r.map(function (x) { return x.age; })) : null;
+        // solo caras claras: buena confianza y de tamaño suficiente (no lejanas ni de lado)
+        var ok = r.filter(function (x) { var b = x.detection.box; return x.detection.score >= 0.7 && b.width >= vw * 0.12 && b.width / b.height > 0.6 && b.width / b.height < 1.4; });
+        return ok.length ? Math.max.apply(null, ok.map(function (x) { return x.age; })) : null;
       }).catch(function () { return null; });
   }
 
@@ -95,8 +100,11 @@
       if (bloqueado || document.hidden) return;
       lee().then(function (e) {
         if (dbg && e != null) console.log('[edad]', e.toFixed(1));
-        seguidas = (e != null && e > EDAD_MAX) ? seguidas + 1 : 0;
-        if (seguidas >= SEGUIDAS) bloquea(e);
+        if (e == null) return;
+        ultimas.push(e); if (ultimas.length > LECTURAS) ultimas.shift();
+        var o = ultimas.slice().sort(function (a, b) { return a - b; }), med = o[Math.floor(o.length / 2)];
+        if (dbg) console.log('[edad] mediana', med.toFixed(1), 'de', o.length);
+        if (e > CLARO || (ultimas.length >= MINIMO && med > EDAD_MAX)) bloquea(Math.max(med, e > CLARO ? e : 0));
       });
     }, IOS ? CADA_MS * 2.5 : CADA_MS);
   }
