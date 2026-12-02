@@ -17,7 +17,7 @@
   var BASE = document.currentScript ? document.currentScript.src.replace(/edad\.js.*$/, '') : '/comun/';
   var VIDEO = BASE + 'media/entretenimiento.mp4';
   var CDN = BASE + 'human/';   // copia propia (algunas redes bloquean jsdelivr)
-  var API = ['https://neon-cuentas.caperuzocarlitos.workers.dev', 'https://neonapex-carreras.netlify.app/api'];
+  var API = ['https://neon-cuentas.caperuzocarlitos.workers.dev', 'https://neon-arcade-l1t0s.netlify.app/api'];
   var dbg = /#dbg/.test(location.hash);
 
   var soloMirar = false, etiqueta = null;

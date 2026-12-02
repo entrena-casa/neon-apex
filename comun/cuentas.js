@@ -1,7 +1,7 @@
 // Neon Arcade — cuentas: sesión, amigos, buzón de invitaciones y mundos de Mineclonia.
 export const API = 'https://neon-cuentas.caperuzocarlitos.workers.dev';
 // puente por Netlify por si la red bloquea workers.dev
-export const BRIDGE = 'https://neonapex-carreras.netlify.app/api';
+export const BRIDGE = 'https://neon-arcade-l1t0s.netlify.app/api';
 let ACTIVE = API;
 export const SITE = new URL('../', import.meta.url).href; // raíz del arcade, valga el hosting que valga
 const K = 'arcade.cuenta';
