@@ -6,7 +6,7 @@
   'use strict';
   var EDAD_MAX = 21;          // más de 21 => bloqueo
   var CADA_MS = 2000;         // revisión cada 2 s
-  var SEGUIDAS = 2;           // lecturas «adulto» seguidas para bloquear (evita fallos sueltos)
+  var SEGUIDAS = 1;           // basta con verlo 1 vez
   var MENSAJE_MS = 7000;      // tiempo del mensaje antes del vídeo
   var VIDEO = '';             // ← enlace del vídeo (YouTube o .mp4). Vacío = solo mensaje.
   var CDN = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/';
