@@ -174,7 +174,7 @@ async function loadAdmin() {
     $('uList').innerHTML = us.map(u => `<tr><td><span class="row" style="justify-content:flex-start;flex-wrap:nowrap">${ava(u)}<b>${esc(u.name)}</b>${u.admin ? ' <span class="badge" style="--c:var(--gold)">ADMIN</span>' : ''}</span></td>
       <td class="hideM muted">${ago(u.last)}</td><td class="hideM muted">${u.worlds}</td>
       <td><div class="acts"><button class="btn tiny" data-a="pass" data-n="${esc(u.name)}">🔑</button><button class="btn tiny gold" data-a="adm" data-n="${esc(u.name)}" title="Dar/quitar admin">👑</button>${u.name === C.me().name ? '' : `<button class="btn tiny red" data-a="del" data-n="${esc(u.name)}">🗑</button>`}</div></td></tr>`).join('');
-    $('wAll').innerHTML = ws.length ? ws.map(w => `<div class="li"><span class="dot ${w.status === 'encendido' ? 'on' : w.status === 'apagado' ? '' : 'mid'}"></span><div class="grow"><div class="t">${esc(w.name)}</div><div class="s">de ${esc(w.owner)} · ${esc(w.mode)} · ${w.members.length} invitados${w.players.length ? ' · jugando: ' + w.players.map(esc).join(', ') : ''}</div></div></div>`).join('') : '<div class="empty">Nadie ha creado mundos todavía.</div>';
+    $('wAll').innerHTML = ws.length ? ws.map(w => `<div class="li"><span class="dot ${w.status === 'encendido' ? 'on' : w.status === 'apagado' ? '' : 'mid'}"></span><div class="grow"><div class="t">${esc(w.name)}</div><div class="s">de ${esc(w.owner)} · ${esc(w.mode)} · ${w.members.length} invitados${w.players.length ? ' · jugando: ' + w.players.map(p => esc(p.name || p)).join(', ') : ''}</div></div></div>`).join('') : '<div class="empty">Nadie ha creado mundos todavía.</div>';
   } catch (e) { $('adStats').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
 }
 $('uList').onclick = async e => {

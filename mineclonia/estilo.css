@@ -91,3 +91,11 @@ body.inner #vignette{background:#05010fb3;backdrop-filter:blur(3px)}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media (max-width:560px){.wgrid,.howGrid{grid-template-columns:1fr}.world .art{height:96px}.createBar{grid-template-columns:1fr 1.6fr}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
+
+/* progreso hacia el dragón */
+.prog{display:flex;flex-direction:column;gap:5px;padding:8px 10px;border-radius:10px;background:#05010f99;border:1px solid #ffffff12}
+.pr{display:grid;grid-template-columns:minmax(0,1.2fr) 2fr auto;align-items:center;gap:8px;font-family:system-ui,sans-serif;font-size:12px}
+.pn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#e6dcff}
+.pb{height:8px;border-radius:4px;background:#ffffff14;overflow:hidden}
+.pb i{display:block;height:100%;background:linear-gradient(90deg,var(--green),var(--cyan));box-shadow:0 0 8px var(--green)}
+.pv{font-family:Orbitron;font-size:10px;color:var(--dim)}

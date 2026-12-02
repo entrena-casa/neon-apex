@@ -40,6 +40,7 @@ function go(s, push = true) {
   current = s;
   SCREENS.forEach(x => $('s-' + x).classList.toggle('hidden', x !== s));
   document.body.classList.toggle('inner', s !== 'menu');
+  document.getElementById('muteBtn')?.classList.toggle('hidden', s !== 'menu');
   if (push && location.hash.slice(1) !== s) history.pushState(null, '', '#' + s);
   scrollTo(0, 0);
   bg.setTint({ menu: '#ff2bd6', mundos: '#39ff88', nuevo: '#00f0ff', invit: '#ffd200', como: '#9d4dff' }[s]);
@@ -121,6 +122,7 @@ function renderWorlds() {
         <h4>${esc(w.name)}</h4>
         <div class="meta"><span>👑 ${esc(w.owner)}${w.mine ? ' (tú)' : ''}</span><span>🗺 ${MAPS[w.opts?.mapa]?.n || 'NORMAL'}</span><span>⚔ ${(DIFFS.find(d => d[0] === w.opts?.dificultad) || DIFFS[2])[1]}</span>${on ? `<span style="color:var(--green)">🎮 ${w.players.length} jugando</span>` : ''}</div>
         <div class="people">${people.slice(0, 8).map(p => ava(p)).join('')}${people.length > 8 ? `<span class="muted">+${people.length - 8}</span>` : ''}<span class="muted" style="margin-left:8px;font-size:11px">${w.members.length} invitado${w.members.length === 1 ? '' : 's'}</span></div>
+        ${w.progress?.length ? `<div class="prog" title="Progreso hacia el Ender Dragon (12 objetivos)">${w.progress.slice(0, 3).map((p, i) => `<div class="pr"><span class="pn">${['🥇', '🥈', '🥉'][i]} ${esc(p.name)}</span><span class="pb"><i style="width:${p.paso / 12 * 100}%"></i></span><span class="pv">${p.paso >= 12 ? '🐉' : p.paso + '/12'}</span></div>`).join('')}</div>` : ''}
         <div class="acts">
           ${on ? `<button class="mcbtn green wide" data-a="play">▶ JUGAR</button>` : busy ? `<button class="mcbtn gold wide" disabled>⏳ ${stTxt}</button>` : `<button class="mcbtn green wide" data-a="start">⚡ HOSTEAR</button>`}
           ${w.mine || me.admin ? `<button class="mcbtn cyan" data-a="invite">📩 INVITAR</button><button class="mcbtn" data-a="opts">⚙ AJUSTES</button>` : `<button class="mcbtn" data-a="people">👥 JUGADORES</button><button class="mcbtn red" data-a="leave">🚪 SALIR</button>`}
@@ -158,7 +160,7 @@ function playModal(w) {
       <label class="f">CONTRASEÑA<div class="copy"><code>la de tu cuenta de Neon Arcade</code></div></label>
     </div>
     ${/^(192\.168|10\.|172\.(1[6-9]|2\d|3[01]))/.test(host) ? '<p class="muted" style="font-size:12px">⚠ Esta dirección solo funciona en la misma wifi que el servidor.</p>' : ''}
-    ${w.players.length ? `<p class="muted">Dentro ahora: ${w.players.map(esc).join(', ')}</p>` : ''}
+    ${w.players.length ? `<p class="muted">Dentro ahora: ${w.players.map(p => esc(p.name || p)).join(', ')}</p>` : ''}
     <div class="row" style="margin-top:12px"><a class="mcbtn" href="#como" data-close>❓ AYUDA</a><button class="mcbtn green" data-close>VALE</button></div>`, { acc: 'var(--green)' });
   m.el.onclick = e => { const c = e.target.closest('[data-cp]'); if (c) { navigator.clipboard?.writeText(c.dataset.cp); say('📋 Copiado'); } };
 }
@@ -269,3 +271,22 @@ async function loadInvites() {
 
 C.onChange(() => { if (current === 'menu') paintMenu(); else if (!C.logged()) go('menu'); });
 go(location.hash.slice(1) || 'menu', false);
+
+// ---------- sonidos de los botones (como en el resto de Neon Arcade) ----------
+let ac = null, muted = localStorage.getItem('arcade.mcMute') === '1';
+function blip(f = 520, d = 0.07, type = 'square', v = 0.05) {
+  if (muted) return;
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, ac.currentTime); o.frequency.exponentialRampToValueAtTime(f * 1.5, ac.currentTime + d);
+    g.gain.setValueAtTime(v, ac.currentTime); g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + d);
+    o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + d);
+  } catch (e) {}
+}
+document.addEventListener('pointerdown', e => { const b = e.target.closest('.mcbtn,.tile,.chipF,.newCard,.segw button'); if (b) blip(b.matches('.green,.xl') ? 660 : b.matches('.red') ? 300 : 520); });
+const mb = document.createElement('button'); mb.className = 'mcbtn ghost sq'; mb.id = 'muteBtn'; mb.title = 'Sonido';
+mb.style.cssText = 'position:fixed;right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));z-index:30;min-height:40px;min-width:40px';
+const paintMute = () => { mb.textContent = muted ? '🔇' : '🔊'; }; paintMute();
+mb.onclick = () => { muted = !muted; localStorage.setItem('arcade.mcMute', muted ? '1' : '0'); paintMute(); blip(700); };
+document.body.appendChild(mb); mb.classList.toggle('hidden', current !== 'menu');
