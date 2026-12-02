@@ -75,6 +75,9 @@
     var vid = document.createElement('video');
     vid.src = VIDEO; vid.preload = 'auto'; vid.playsInline = true; vid.setAttribute('playsinline', ''); vid.loop = true; vid.muted = true; vid.setAttribute('muted', '');
     vid.style.display = 'none'; d.appendChild(vid); vid.load();
+    // bucle infinito, aunque el navegador ignore «loop» o se pause solo
+    vid.addEventListener('ended', function () { vid.currentTime = 0; vid.play().catch(function () {}); });
+    vid.addEventListener('pause', function () { if (vid.style.display !== 'none') setTimeout(function () { vid.play().catch(function () {}); }, 300); });
     setTimeout(function () {
       d.innerHTML = '<p class="s">FOR YOUR ENTERTAINMENT</p>';
       d.appendChild(vid);
