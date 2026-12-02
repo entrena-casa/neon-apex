@@ -149,7 +149,7 @@ const GAMES = [
   { id: 'sudoku', url: 'juegos/sudoku/', name: 'SUDOKU', c: '#00f0ff', tags: ['pz'], desc: 'Sudokus con solución única, notas, pistas y tres dificultades.' },
   { id: 'memoria', url: 'juegos/memoria/', name: 'MEMORIA', c: '#9d4dff', tags: ['pz', 'dj'], desc: 'Encuentra las parejas en las menos jugadas posibles, o en duelo con un amigo.', rec: () => best('memoria', ' jug.') },
   { id: 'simon', url: 'juegos/simon/', name: 'SIMÓN', c: '#39ff88', tags: ['pz'], desc: 'Repite la secuencia de luces y sonidos. Modo rápido y modo caos.', rec: () => best('simon') },
-  { id: 'rider', url: 'https://entrena-casa.github.io/neon-heist/', name: 'NEON RIDER', c: '#9d4dff', tags: ['ca', 'mp'], desc: 'Mundo abierto en moto neón: carreras callejeras, garajes, policía, bandas y multijugador.' },
+  { id: 'rider', url: 'rider/', name: 'NEON RIDER', c: '#9d4dff', tags: ['ca', 'mp'], desc: 'Mundo abierto en moto neón: carreras callejeras, garajes, policía, bandas y multijugador.' },
 ];
 const NEW = ['mineclonia', 'bloques', 'cometas', 'invasion', 'runner', 'torres', 'hockey', 'ping', 'golf', 'artilleria', 'raya', 'gravedad', 'torre', 'fusion', 'gemas', 'cajas', 'espejos', 'minas', 'sudoku', 'memoria', 'simon'];
 function best(id, suf = '') { let b = null, lower = /golf|minas|memoria/.test(id); for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.includes(id + '.best.')) { const v = +JSON.parse(localStorage.getItem(k)); if (b == null || (lower ? v < b : v > b)) b = v; } } return b == null ? '' : '★ ' + (Number.isInteger(b) ? b : b.toFixed(1)) + suf; }

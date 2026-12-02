@@ -12,7 +12,7 @@ export const net = { role: null, code: '', peer: null, conns: new Map(), host: n
 function loadPeer() {
   if (window.Peer) return Promise.resolve();
   return new Promise((res, rej) => {
-    const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
+    const s = document.createElement('script'); s.src = new URL('../../comun/peerjs.min.js', import.meta.url).href;
     s.onload = res; s.onerror = () => rej(new Error('No se pudo cargar PeerJS')); document.head.appendChild(s);
   });
 }

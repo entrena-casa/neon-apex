@@ -1,57 +1,103 @@
 /* Neon Arcade · control de edad por cámara, en segundo plano.
-   Cada 2 s estima la edad de las caras (face-api, en el propio dispositivo: la imagen
-   no se guarda ni se envía). Si ve a alguien de más de EDAD_MAX, bloquea, enseña el
-   mensaje de L1T0S XPL y, pasado MENSAJE_MS, pone el vídeo. */
+   Usa Human (@vladmandic/human) en el propio dispositivo: la imagen no se guarda ni se envía.
+   - Estima la edad de cada cara clara y decide con la mediana de varias lecturas.
+   - Antitrampas: detecta fotos/pantallas (antispoof + liveness).
+   - Sin permiso de cámara, sin cámara o si se apaga durante el juego → bloqueo.
+   - Las cuentas admin (comprobadas en el servidor) quedan exentas.
+   Al bloquear enseña el mensaje de L1T0S XPL y, pasado MENSAJE_MS, pone el vídeo. */
 (function () {
   'use strict';
   var EDAD_MAX = 16;          // más de 16 => bloqueo
-  var CADA_MS = 1540;         // revisión cada 1,54 s
-  var LECTURAS = 5;           // decide con la mediana de las últimas 5 lecturas buenas
-  var MINIMO = 3;             // y necesita al menos 3
-  var CLARO = 30;             // una sola lectura > 30 ya es un adulto claro
+  var CADA_MS = 1200;         // una lectura cada 1,2 s (iPad: 2,5 veces más despacio)
+  var LECTURAS = 7;           // mediana de las últimas 7 lecturas buenas
+  var MINIMO = 3;             // necesita al menos 3 para decidir
+  var CLARO = 30;             // 2 lecturas seguidas > 30 => adulto claro, sin esperar más
+  var FALSAS = 4;             // 4 lecturas seguidas de foto/pantalla => trampa
   var MENSAJE_MS = 7000;      // tiempo del mensaje antes del vídeo
-  var VIDEO = (document.currentScript ? document.currentScript.src.replace(/edad\.js.*$/, '') : '/comun/') + 'media/entretenimiento.mp4';
-  var CDN = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/';
+  var BASE = document.currentScript ? document.currentScript.src.replace(/edad\.js.*$/, '') : '/comun/';
+  var VIDEO = BASE + 'media/entretenimiento.mp4';
+  var CDN = 'https://cdn.jsdelivr.net/npm/@vladmandic/human@3.3.6/';
+  var API = ['https://neon-cuentas.caperuzocarlitos.workers.dev', 'https://neonapex-carreras.netlify.app/api'];
   var dbg = /#dbg/.test(location.hash);
 
-  var video, timer, bloqueado = false, ultimas = [];
-  // iPad/iPhone: el detector en la GPU junto al juego 3D puede colgar Safari → CPU, más despacio y arranque retrasado
+  var video, timer, human, bloqueado = false, ultimas = [], claras = 0, falsas = 0;
+  // iPad/iPhone: la GPU junto al juego 3D puede colgar Safari → WASM, más despacio y arranque retrasado
   var IOS = /iP(ad|hone|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+  // ¿admin de verdad? Se pregunta al servidor (la sesión del navegador se podría falsear)
+  function esAdmin() {
+    var s = null; try { s = JSON.parse(localStorage.getItem('arcade.cuenta') || 'null'); } catch (e) {}
+    if (!s || !s.token || !s.user || !s.user.admin) return Promise.resolve(false);
+    var ends = /netlify\.app$/.test(location.hostname) ? [location.origin + '/api', API[0]] : API;
+    var prueba = function (i) {
+      if (i >= ends.length) return Promise.resolve(false);
+      return fetch(ends[i] + '/admin/users', { headers: { Authorization: 'Bearer ' + s.token } })
+        .then(function (r) { return r.ok; }, function () { return prueba(i + 1); });
+    };
+    return prueba(0);
+  }
+
+  function hayWebGL() { try { var c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; } }
 
   function cargaLib() {
     return new Promise(function (ok, ko) {
-      if (window.faceapi) return ok();
-      var s = document.createElement('script'); s.src = CDN + 'dist/face-api.js'; s.crossOrigin = 'anonymous';
+      if (window.Human) return ok();
+      var s = document.createElement('script'); s.src = CDN + 'dist/human.js'; s.crossOrigin = 'anonymous';
       s.onload = ok; s.onerror = ko; document.head.appendChild(s);
     }).then(function () {
-      if (IOS && faceapi.tf && faceapi.tf.setBackend) return faceapi.tf.setBackend('cpu').then(function () { return faceapi.tf.ready(); }).catch(function () {});
-    }).then(function () {
-      return Promise.all([faceapi.nets.tinyFaceDetector.loadFromUri(CDN + 'model'),
-                          faceapi.nets.ageGenderNet.loadFromUri(CDN + 'model')]);
+      var H = window.Human.Human || window.Human.default || window.Human;
+      human = new H({
+        modelBasePath: CDN + 'models/',
+        backend: IOS || !hayWebGL() ? 'wasm' : 'webgl',
+        wasmPath: 'https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-backend-wasm@4.22.0/dist/',
+        debug: false, async: true, warmup: 'none', cacheSensitivity: 0, filter: { enabled: false },
+        face: {
+          enabled: true,
+          detector: { rotation: true, maxDetected: 4, minConfidence: 0.5, minSize: 48 },
+          mesh: { enabled: true }, iris: { enabled: false }, emotion: { enabled: false },
+          description: { enabled: true }, attention: { enabled: false },
+          antispoof: { enabled: true }, liveness: { enabled: true }
+        },
+        body: { enabled: false }, hand: { enabled: false }, object: { enabled: false },
+        segmentation: { enabled: false }, gesture: { enabled: false }
+      });
+      // si el motor elegido falla, prueba el siguiente
+      return human.load().catch(function () { human.config.backend = 'wasm'; return human.load(); })
+        .catch(function () { human.config.backend = 'cpu'; return human.load(); });
     });
   }
 
   function abreCamara() {
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return Promise.reject();
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return Promise.reject('nocam');
     return navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false })
       .then(function (s) {
         video = document.createElement('video');
         video.muted = true; video.playsInline = true; video.setAttribute('playsinline', '');
         video.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;left:0;top:0';
-        video.srcObject = s; document.body.appendChild(video);
+        document.body.appendChild(video);
+        video.srcObject = s;
+        // si apagan la cámara o quitan el permiso a media partida → bloqueo
+        s.getVideoTracks().forEach(function (t) { t.addEventListener('ended', function () { bloquea(null, 'SIN CÁMARA NO SE JUEGA'); }); });
         return video.play().catch(function () {});
-      });
+      }, function () { return Promise.reject('nocam'); });
   }
 
+  // devuelve {edad, falsa} de la cara clara de mayor edad, o null si no hay ninguna clara
   function lee() {
-    if (!video || video.readyState < 2) return Promise.resolve(null);
+    if (!video || video.readyState < 2 || !human) return Promise.resolve(null);
     var vw = video.videoWidth || 640;
-    return faceapi.detectAllFaces(video, new faceapi.TinyFaceDetectorOptions({ inputSize: IOS ? 224 : 320, scoreThreshold: 0.6 }))
-      .withAgeAndGender().then(function (r) {
-        // solo caras claras: buena confianza y de tamaño suficiente (no lejanas ni de lado)
-        var ok = r.filter(function (x) { var b = x.detection.box; return x.detection.score >= 0.7 && b.width >= vw * 0.12 && b.width / b.height > 0.6 && b.width / b.height < 1.4; });
-        return ok.length ? Math.max.apply(null, ok.map(function (x) { return x.age; })) : null;
-      }).catch(function () { return null; });
+    return human.detect(video).then(function (r) {
+      var ok = (r.face || []).filter(function (f) {
+        var w = f.box[2], h = f.box[3];
+        var giro = f.rotation && f.rotation.angle ? Math.max(Math.abs(f.rotation.angle.yaw || 0), Math.abs(f.rotation.angle.pitch || 0)) : 0;
+        return f.age > 0 && (f.faceScore || f.score) >= 0.6 && w >= vw * 0.1 && w / h > 0.55 && w / h < 1.6 && giro < 0.6;
+      });
+      if (!ok.length) return null;
+      var f = ok.reduce(function (a, b) { return b.age > a.age ? b : a; });
+      var falsa = ok.some(function (x) { return (x.real != null && x.real < 0.25) && (x.live != null && x.live < 0.3); });
+      if (dbg) console.log('[edad]', f.age.toFixed(1), 'real', (f.real || 0).toFixed(2), 'vivo', (f.live || 0).toFixed(2));
+      return { edad: f.age, falsa: falsa };
+    }).catch(function () { return null; });
   }
 
   function embed(url) {
@@ -60,7 +106,7 @@
     return '<video src="' + url.replace(/"/g, '') + '" autoplay controls playsinline></video>';
   }
 
-  function bloquea(edad) {
+  function bloquea(edad, motivo) {
     if (bloqueado) return;
     bloqueado = true; clearInterval(timer);
     // Para el juego: sonido, pantalla completa, puntero.
@@ -77,7 +123,7 @@
       '@keyframes l1in{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:none}}';
     document.head.appendChild(st);
     var d = document.createElement('div'); d.id = 'l1Bloq';
-    d.innerHTML = '<p>SORRY,</p><p><b>L1T0S XPL</b></p><p>DOESN\'T LET YOU GET IN</p>' + (dbg && edad ? '<p class="s">(≈' + Math.round(edad) + ' años)</p>' : '');
+    d.innerHTML = '<p>SORRY,</p><p><b>L1T0S XPL</b></p><p>DOESN\'T LET YOU GET IN</p>' + (motivo ? '<p class="s">' + motivo + '</p>' : '') + (dbg && edad ? '<p class="s">(≈' + Math.round(edad) + ' años)</p>' : '');
     document.body.appendChild(d);
     document.documentElement.style.overflow = 'hidden';
 
@@ -96,25 +142,35 @@
   }
 
   function vigila() {
+    var ocupado = false;
     timer = setInterval(function () {
-      if (bloqueado || document.hidden) return;
-      lee().then(function (e) {
-        if (dbg && e != null) console.log('[edad]', e.toFixed(1));
-        if (e == null) return;
-        ultimas.push(e); if (ultimas.length > LECTURAS) ultimas.shift();
+      if (bloqueado || document.hidden || ocupado) return;
+      ocupado = true;
+      lee().then(function (l) {
+        ocupado = false;
+        if (!l) return;
+        falsas = l.falsa ? falsas + 1 : 0;
+        if (falsas >= FALSAS) return bloquea(null, 'NADA DE FOTOS NI PANTALLAS');
+        if (l.falsa) return;
+        claras = l.edad > CLARO ? claras + 1 : 0;
+        ultimas.push(l.edad); if (ultimas.length > LECTURAS) ultimas.shift();
         var o = ultimas.slice().sort(function (a, b) { return a - b; }), med = o[Math.floor(o.length / 2)];
         if (dbg) console.log('[edad] mediana', med.toFixed(1), 'de', o.length);
-        if (e > CLARO || (ultimas.length >= MINIMO && med > EDAD_MAX)) bloquea(Math.max(med, e > CLARO ? e : 0));
+        if (claras >= 2 || (ultimas.length >= MINIMO && med > EDAD_MAX)) bloquea(claras >= 2 ? l.edad : med);
       });
     }, IOS ? CADA_MS * 2.5 : CADA_MS);
   }
 
   function arranca() {
-    Promise.all([abreCamara(), cargaLib()]).then(vigila)
-      .catch(function () { if (dbg) console.log('[edad] sin cámara o sin detector'); });
+    esAdmin().then(function (adm) {
+      if (adm) { if (dbg) console.log('[edad] admin: exento'); return; }
+      abreCamara().then(function () {
+        return cargaLib().then(vigila, function () { if (dbg) console.log('[edad] sin detector'); });
+      }, function () { bloquea(null, 'SIN CÁMARA NO SE JUEGA'); });
+    });
   }
 
-  if (dbg) window.edadDbg = { bloquea: bloquea, lee: lee };
+  if (dbg) window.edadDbg = { bloquea: bloquea, lee: lee, ultimas: ultimas };
   function arrancaSeguro() { try { setTimeout(arranca, IOS ? 4000 : 0); } catch (e) {} }
   if (document.body) arrancaSeguro(); else document.addEventListener('DOMContentLoaded', arrancaSeguro);
 })();

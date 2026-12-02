@@ -268,7 +268,7 @@ export function grid(ctx, W, H, camX, camY, color = '#2a0f5a', step = 60) {
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 function loadPeer() {
   if (window.Peer) return Promise.resolve();
-  return new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'; s.onload = res; s.onerror = () => rej(new Error('sin conexión')); document.head.appendChild(s); });
+  return new Promise((res, rej) => { const s = document.createElement('script'); s.src = new URL('./peerjs.min.js', import.meta.url).href; s.onload = res; s.onerror = () => rej(new Error('sin conexión')); document.head.appendChild(s); });
 }
 export class Room {
   constructor(game, max = 8) { this.prefix = 'neonarcade-' + game + '-'; this.max = max; this.role = null; this.code = ''; this.peer = null; this.conns = new Map(); this.hostConn = null; this.myId = ''; this.players = []; this.status = ''; this.onChange = null; this.onMsg = null; this.onStart = null; this.onLeave = null; }

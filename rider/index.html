@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="es">
+<head>
+<script src="../comun/puerta.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Neon Rider — mundo abierto en moto neón · Neon Arcade</title>
+<meta name="theme-color" content="#05010f">
+<style>
+html,body{margin:0;height:100%;background:#05010f;overflow:hidden;overscroll-behavior:none}
+iframe{position:fixed;inset:0;width:100%;height:100%;border:0;display:block}
+#vuelve{position:fixed;left:max(8px,env(safe-area-inset-left));top:max(8px,env(safe-area-inset-top));z-index:5;font:700 11px/1 Orbitron,system-ui,sans-serif;letter-spacing:2px;color:#fff;text-decoration:none;padding:8px 11px;border-radius:10px;background:#05010fcc;border:1px solid #9d4dff;box-shadow:0 0 12px #9d4dff66;opacity:.75}
+#vuelve:hover{opacity:1}
+</style>
+<script src="../comun/edad.js" defer></script>
+</head>
+<body>
+<a id="vuelve" href="../">◂ ARCADE</a>
+<!-- Neon Rider se juega aquí dentro, sin salir de Neon Arcade -->
+<iframe src="https://entrena-casa.github.io/neon-heist/" title="Neon Rider" allow="fullscreen; autoplay; gamepad; pointer-lock; screen-wake-lock; vibrate" allowfullscreen></iframe>
+<script>document.querySelector('iframe').addEventListener('load', function () { this.focus(); });</script>
+</body>
+</html>

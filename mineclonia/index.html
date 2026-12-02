@@ -33,6 +33,14 @@
     <p class="muted" style="font-size:12px;margin-top:10px">Las cuentas las crea el admin de Neon Arcade.</p>
   </div>
   <nav id="menuBtns" class="menuBtns hidden">
+    <button class="mcbtn xl pink" id="webGo" type="button"><i>🌐</i> JUGAR AQUÍ (NAVEGADOR)</button>
+    <div id="webModos" class="hidden" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <a class="mcbtn green" data-conf="creative_mode:false,enable_damage:true,mcl_difficulty:normal">⛏ SUPERVIVENCIA</a>
+      <a class="mcbtn cyan" data-conf="creative_mode:true,enable_damage:false">✨ CREATIVO</a>
+      <a class="mcbtn red" data-conf="creative_mode:false,enable_damage:true,mcl_difficulty:hard,neon_hardcore:true">☠ HARDCORE</a>
+      <a class="mcbtn gold" data-conf="creative_mode:false,enable_damage:true,mcl_difficulty:peaceful">🌼 PACÍFICO</a>
+      <p class="muted" style="grid-column:1/-1;font-size:12px;margin:0">El Mineclonia de verdad, en el navegador (la 1ª vez descarga ~100 MB). Crea un mundo con «New» y dale a «Play». En HARDCORE, solo una vida.</p>
+    </div>
     <button class="mcbtn xl green" data-go="mundos"><i>▶</i> MIS MUNDOS</button>
     <button class="mcbtn" data-go="nuevo"><i>✚</i> NUEVO MUNDO</button>
     <button class="mcbtn" data-go="invit"><i>📩</i> INVITACIONES <b class="cnt hidden" id="mInv"></b></button>
@@ -128,5 +136,12 @@
 <script async src="https://cdn.jsdelivr.net/npm/es-module-shims@1.10.0/dist/es-module-shims.js" crossorigin="anonymous"></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 <script type="module" src="app.js"></script>
+<script>
+(function () {
+  var base = /netlify\.app$/.test(location.hostname) || /^(localhost|127\.)/.test(location.hostname) ? 'jugar/' : 'https://neonapex-carreras.netlify.app/mineclonia/jugar/';
+  document.querySelectorAll('#webModos a[data-conf]').forEach(function (a) { a.href = base + '?gameid=mineclonia&conf=' + encodeURIComponent(a.dataset.conf); });
+  document.getElementById('webGo').onclick = function () { document.getElementById('webModos').classList.toggle('hidden'); };
+})();
+</script>
 </body>
 </html>
