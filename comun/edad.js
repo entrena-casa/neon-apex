@@ -4,7 +4,7 @@
    mensaje de L1T0S XPL y, pasado MENSAJE_MS, pone el vídeo. */
 (function () {
   'use strict';
-  var EDAD_MAX = 21;          // más de 21 => bloqueo
+  var EDAD_MAX = 16;          // más de 16 => bloqueo
   var CADA_MS = 1540;         // revisión cada 1,54 s
   var SEGUIDAS = 1;           // basta con verlo 1 vez
   var MENSAJE_MS = 7000;      // tiempo del mensaje antes del vídeo
@@ -13,12 +13,16 @@
   var dbg = /#dbg/.test(location.hash);
 
   var video, timer, bloqueado = false, seguidas = 0;
+  // iPad/iPhone: el detector en la GPU junto al juego 3D puede colgar Safari → CPU, más despacio y arranque retrasado
+  var IOS = /iP(ad|hone|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
   function cargaLib() {
     return new Promise(function (ok, ko) {
       if (window.faceapi) return ok();
       var s = document.createElement('script'); s.src = CDN + 'dist/face-api.js'; s.crossOrigin = 'anonymous';
       s.onload = ok; s.onerror = ko; document.head.appendChild(s);
+    }).then(function () {
+      if (IOS && faceapi.tf && faceapi.tf.setBackend) return faceapi.tf.setBackend('cpu').then(function () { return faceapi.tf.ready(); }).catch(function () {});
     }).then(function () {
       return Promise.all([faceapi.nets.tinyFaceDetector.loadFromUri(CDN + 'model'),
                           faceapi.nets.ageGenderNet.loadFromUri(CDN + 'model')]);
@@ -39,7 +43,7 @@
 
   function lee() {
     if (!video || video.readyState < 2) return Promise.resolve(null);
-    return faceapi.detectAllFaces(video, new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.5 }))
+    return faceapi.detectAllFaces(video, new faceapi.TinyFaceDetectorOptions({ inputSize: IOS ? 160 : 224, scoreThreshold: 0.5 }))
       .withAgeAndGender().then(function (r) {
         return r.length ? Math.max.apply(null, r.map(function (x) { return x.age; })) : null;
       }).catch(function () { return null; });
@@ -94,7 +98,7 @@
         seguidas = (e != null && e > EDAD_MAX) ? seguidas + 1 : 0;
         if (seguidas >= SEGUIDAS) bloquea(e);
       });
-    }, CADA_MS);
+    }, IOS ? CADA_MS * 2.5 : CADA_MS);
   }
 
   function arranca() {
@@ -103,5 +107,6 @@
   }
 
   if (dbg) window.edadDbg = { bloquea: bloquea, lee: lee };
-  if (document.body) arranca(); else document.addEventListener('DOMContentLoaded', arranca);
+  function arrancaSeguro() { try { setTimeout(arranca, IOS ? 4000 : 0); } catch (e) {} }
+  if (document.body) arrancaSeguro(); else document.addEventListener('DOMContentLoaded', arrancaSeguro);
 })();

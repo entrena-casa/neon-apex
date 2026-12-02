@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="es">
 <head>
+<script src="comun/puerta.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Neon Arcade — juegos neón gratis en el navegador</title>
@@ -40,6 +41,11 @@
   footer{text-align:center;font-size:11px;letter-spacing:2px;color:#7a6aa8;padding:10px 16px 40px;line-height:2}
   footer b{color:var(--cyan)}
   .soon{opacity:.55;pointer-events:none}
+  #gate{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:20px;background:radial-gradient(ellipse at 50% 30%,#3a0d6af0,#05010ff5 70%);backdrop-filter:blur(6px);overflow:auto}
+  #gate.hidden{display:none}
+  .gBox{width:min(440px,100%);text-align:center}
+  .gForm{display:flex;flex-direction:column;gap:12px;padding:22px;border-radius:20px;background:#0d0524e6;border:1.5px solid #ff2bd666;box-shadow:0 0 40px #ff2bd633}
+  body.locked main,body.locked .feat,body.locked .chips{filter:blur(8px);pointer-events:none}
   header{padding-top:26px}
   .feat{position:relative;display:block;width:min(1200px,calc(100% - 32px));margin:0 auto 22px;border-radius:22px;overflow:hidden;border:2px solid #39ff8866;box-shadow:0 0 40px #39ff8833;text-decoration:none;color:#fff;aspect-ratio:21/8;min-height:260px;transition:transform .2s,box-shadow .2s}
   .feat:hover{transform:translateY(-3px);box-shadow:0 0 60px #39ff8866}
@@ -57,6 +63,20 @@
 </head>
 <body>
 <canvas id="bg"></canvas>
+<div id="gate" class="hidden">
+  <div class="gBox">
+    <h1 class="title" style="--acc:var(--pink);font-size:clamp(38px,10vw,84px)">NEON <span style="text-shadow:0 0 6px #fff,0 0 16px var(--cyan),0 0 40px var(--cyan)">ARCADE</span></h1>
+    <p class="sub" style="margin:8px 0 18px">ENTRA CON TU CUENTA PARA JUGAR</p>
+    <form id="gForm" class="gForm">
+      <input class="in" id="gName" placeholder="Usuario" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" required>
+      <input class="in" id="gPass" type="password" placeholder="Contraseña" autocomplete="current-password" required>
+      <div class="err" id="gErr"></div>
+      <button class="btn pink" style="width:100%">ENTRAR</button>
+    </form>
+    <p class="muted" style="font-size:12px;margin-top:14px">¿No tienes cuenta? Pídesela al admin de Neon Arcade.</p>
+  </div>
+</div>
+
 <header>
   <h1 class="title" style="--acc:var(--pink)">NEON <span style="text-shadow:0 0 6px #fff,0 0 16px var(--cyan),0 0 40px var(--cyan),0 0 80px var(--cyan)">ARCADE</span></h1>
   <p class="sub">JUEGOS NEÓN · GRATIS · MÓVIL Y PC · CON AMIGOS</p>
@@ -79,7 +99,20 @@
 <footer>Casi todo se juega en el navegador, sin descargar nada (Mineclonia usa la app gratis Luanti). Con tu cuenta de Neon Arcade invitas a tus amigos por su nombre.<br>En los juegos multijugador: uno crea la sala y los demás entran con el <b>código de 5 letras</b>.</footer>
 <script type="module">
 import { store } from './comun/lib.js';
-import { topbar } from './comun/ui.js';
+import { topbar, C, say } from './comun/ui.js';
+const volver = (() => { const v = new URLSearchParams(location.search).get('volver') || ''; return /^[a-z0-9_\-\/]+\/?(\?[^#]*)?(#.*)?$/i.test(v) && !v.startsWith('/') && !v.includes('..') ? v : ''; })();
+function gate() {
+  const on = !C.logged();
+  document.getElementById('gate').classList.toggle('hidden', !on);
+  document.body.classList.toggle('locked', on);
+  if (!on && volver) location.replace(volver);
+}
+document.getElementById('gForm').onsubmit = async e => {
+  e.preventDefault(); const er = document.getElementById('gErr'); er.textContent = '';
+  try { await C.login(document.getElementById('gName').value.trim(), document.getElementById('gPass').value); say('¡Hola, ' + C.esc(C.me().name) + '!'); gate(); }
+  catch (x) { er.textContent = x.message; }
+};
+C.onChange(gate); gate();
 topbar('./', '<span class="hideS" style="font-size:10px;letter-spacing:3px;color:var(--dim)">13 JUEGOS</span>');
 const GAMES = [
   { id: 'mineclonia', url: 'mineclonia/', name: 'MINECLONIA', c: '#39ff88', tags: ['mc', 'mp'], desc: 'Mundos de bloques con tus amigos. Supervivencia, creativo y hardcore, en PC y móvil. Crea, hostea e invita por nombre de usuario.' },
