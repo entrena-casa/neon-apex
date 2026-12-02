@@ -81,10 +81,10 @@
   <h1 class="title" style="--acc:var(--pink)">NEON <span style="text-shadow:0 0 6px #fff,0 0 16px var(--cyan),0 0 40px var(--cyan),0 0 80px var(--cyan)">ARCADE</span></h1>
   <p class="sub">JUEGOS NEÓN · GRATIS · MÓVIL Y PC · CON AMIGOS</p>
 </header>
-<a class="feat" href="mineclonia/">
-  <img src="mineclonia/img/captura1.webp" alt="Mineclonia" loading="lazy">
+<a class="feat" href="mundo/">
+  <img src="mundo/img/portada.webp" alt="Neon Mundo" loading="lazy">
   <div class="featIn"><div><span class="tag new">NUEVO</span> <span class="tag mp">MULTIJUGADOR</span></div>
-    <h2>MINECLONIA</h2><p>Mundos de bloques con tus amigos: supervivencia, creativo y <b>hardcore</b>. Crea tu mundo, hostéalo e invita a tus amigos por su nombre. Hasta derrotar al dragón.</p>
+    <h2>NEON MUNDO</h2><p>Mundo de bloques que se juega aquí mismo, también en <b>iPad y móvil</b>: supervivencia, creativo, <b>hardcore</b> y pacífico. Cuevas, menas, fabricación, monstruos de noche y el Vacío, donde espera el <b>Leviatán</b>. Con amigos por código.</p>
     <span class="btn green">⛏ JUGAR</span></div>
 </a>
 <div class="chips" id="chips">
@@ -117,6 +117,7 @@ document.getElementById('gForm').onsubmit = async e => {
 C.onChange(gate); gate();
 topbar('./', '<span class="hideS" style="font-size:10px;letter-spacing:3px;color:var(--dim)">33 JUEGOS</span>');
 const GAMES = [
+  { id: 'mundo', url: 'mundo/', name: 'NEON MUNDO', c: '#39ff88', tags: ['mc', 'mp'], desc: 'Bloques en el navegador, también en iPad: supervivencia, creativo, hardcore y pacífico. Pica, fabrica, sobrevive a la noche y vence al Leviatán del Vacío. Con amigos por código.' },
   { id: 'mineclonia', url: 'mineclonia/', name: 'MINECLONIA', c: '#39ff88', tags: ['mc', 'mp'], desc: 'Mundos de bloques con tus amigos. Supervivencia, creativo y hardcore, en PC y móvil. Crea, hostea e invita por nombre de usuario.' },
   { id: 'apex', url: 'apex/', name: 'NEON APEX', c: '#00f0ff', tags: ['ca', 'mp'], desc: 'Carreras 3D con derrapes, miniturbo, rebufo y 10 circuitos. Campeonatos, contrarreloj con fantasma y salas con amigos.', rec: () => { try { const s = JSON.parse(localStorage.getItem('apex.save.v1') || 'null'); return s && s.credits != null ? '◆ ' + s.credits.toLocaleString('es-ES') : ''; } catch (e) { return ''; } } },
   { id: 'arena', url: 'juegos/arena/', name: 'NEON ARENA', c: '#ff2bd6', tags: ['ar', 'mp'], desc: 'Tiros cenitales: todos contra todos u oleadas en equipo con jefes. Armas, escudos y esquivas.', rec: () => { const b = store.get('arena.best', null); return b && b.wave ? 'OLEADA ' + b.wave : ''; } },
@@ -151,7 +152,7 @@ const GAMES = [
   { id: 'simon', url: 'juegos/simon/', name: 'SIMÓN', c: '#39ff88', tags: ['pz'], desc: 'Repite la secuencia de luces y sonidos. Modo rápido y modo caos.', rec: () => best('simon') },
   { id: 'rider', url: 'rider/', name: 'NEON RIDER', c: '#9d4dff', tags: ['ca', 'mp'], desc: 'Mundo abierto en moto neón: carreras callejeras, garajes, policía, bandas y multijugador.' },
 ];
-const NEW = ['mineclonia', 'bloques', 'cometas', 'invasion', 'runner', 'torres', 'hockey', 'ping', 'golf', 'artilleria', 'raya', 'gravedad', 'torre', 'fusion', 'gemas', 'cajas', 'espejos', 'minas', 'sudoku', 'memoria', 'simon'];
+const NEW = ['mundo', 'mineclonia', 'bloques', 'cometas', 'invasion', 'runner', 'torres', 'hockey', 'ping', 'golf', 'artilleria', 'raya', 'gravedad', 'torre', 'fusion', 'gemas', 'cajas', 'espejos', 'minas', 'sudoku', 'memoria', 'simon'];
 function best(id, suf = '') { let b = null, lower = /golf|minas|memoria/.test(id); for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.includes(id + '.best.')) { const v = +JSON.parse(localStorage.getItem(k)); if (b == null || (lower ? v < b : v > b)) b = v; } } return b == null ? '' : '★ ' + (Number.isInteger(b) ? b : b.toFixed(1)) + suf; }
 const list = document.getElementById('list');
 for (const g of GAMES) {
@@ -168,6 +169,7 @@ document.getElementById('chips').onclick = e => {
 };
 // miniaturas animadas de cada juego
 const P = {
+  mundo(g, W, H, t) { return P.mineclonia(g, W, H, t); },
   mineclonia(g, W, H, t) { const sk = g.createLinearGradient(0, 0, 0, H); sk.addColorStop(0, '#3a6aff'); sk.addColorStop(1, '#ff9adf'); g.fillStyle = sk; g.fillRect(0, 0, W, H);
     const B = 24, off = (t * 12) % B; for (let i = -1; i < W / B + 2; i++) { const x = i * B - off, n = i + Math.floor(t * 12 / B); const h = 4 + Math.round(Math.sin(n * 0.7) * 1.5 + Math.sin(n * 0.23) * 2);
       for (let k = 0; k < h; k++) { const y = H - (k + 1) * B; g.fillStyle = k === h - 1 ? '#4caf34' : k > h - 4 ? '#8a5a32' : '#6d6d76'; g.fillRect(x, y, B - 1, B - 1); if (k === h - 1) { g.fillStyle = '#62c94a'; g.fillRect(x, y, B - 1, 6); } if (k < h - 4 && (n * 7 + k) % 9 === 0) { g.fillStyle = '#00f0ff'; g.shadowColor = '#00f0ff'; g.shadowBlur = 10; g.fillRect(x + 7, y + 7, 9, 9); g.shadowBlur = 0; } }

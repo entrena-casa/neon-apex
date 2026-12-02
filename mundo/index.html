@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<script src="../comun/puerta.js"></script>
+<title>Neon Mundo · Neon Arcade</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="description" content="Neon Mundo: juego de bloques 3D gratis en el navegador, el móvil y el iPad. Supervivencia, creativo, hardcore y pacífico. Pica, construye, fabrica herramientas, sobrevive a la noche y viaja al Vacío para vencer al Leviatán.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0a0614">
+<link rel="stylesheet" href="../comun/neon.css">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#0a0614;color:#fff;font-family:system-ui,-apple-system,sans-serif;touch-action:none;overscroll-behavior:none}
+canvas#c{position:fixed;inset:0;display:block}
+.capa{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:max(16px,env(safe-area-inset-top)) 16px 16px;background:rgba(8,4,20,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);z-index:20;overflow:auto}
+.oculto{display:none!important}
+h1.logo{font:900 clamp(34px,8vw,70px)/1 'Orbitron',system-ui;margin:0;letter-spacing:4px;color:#39ff88;text-shadow:0 0 18px #39ff88,0 0 40px #20e3ff}
+h1.logo span{color:#ff2bd6;text-shadow:0 0 18px #ff2bd6}
+.sub{opacity:.75;margin:0;text-align:center;max-width:560px;font-size:14px}
+.boton{font:800 15px system-ui;letter-spacing:1px;padding:13px 20px;border-radius:12px;border:2px solid #20e3ff;background:rgba(32,227,255,.12);color:#fff;cursor:pointer;min-width:200px;text-shadow:0 0 8px #20e3ff}
+.boton:active{transform:scale(.97)}
+.boton.rosa{border-color:#ff2bd6;background:rgba(255,43,214,.14);text-shadow:0 0 8px #ff2bd6}
+.boton.verde{border-color:#39ff88;background:rgba(57,255,136,.14);text-shadow:0 0 8px #39ff88}
+.boton.peq{min-width:0;padding:9px 13px;font-size:13px}
+.boton.rojo{border-color:#ff3b5c;background:rgba(255,59,92,.15)}
+.caja{width:min(560px,94vw);background:rgba(20,10,40,.8);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.caja h3{margin:0;font-size:13px;letter-spacing:2px;opacity:.8}
+.mundo{display:flex;align-items:center;gap:10px;padding:10px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08)}
+.mundo b{flex:1;font-size:15px}.mundo small{display:block;opacity:.6;font-weight:400;font-size:12px}
+.modos{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.modos button{padding:12px;border-radius:12px;border:2px solid rgba(255,255,255,.15);background:rgba(255,255,255,.05);color:#fff;font:800 14px system-ui;text-align:left;cursor:pointer}
+.modos button small{display:block;font-weight:400;opacity:.7;font-size:11px;margin-top:3px}
+.modos button.sel{border-color:var(--c);box-shadow:0 0 14px var(--c);background:color-mix(in srgb,var(--c) 18%,transparent)}
+input.txt{font:600 16px system-ui;padding:11px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.4);color:#fff;width:100%;-webkit-user-select:text;user-select:text}
+.fila{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+/* HUD */
+#hud{position:fixed;inset:0;pointer-events:none;z-index:5}
+#mira{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px;opacity:.85}
+#mira:before,#mira:after{content:'';position:absolute;background:#fff;mix-blend-mode:difference}
+#mira:before{left:10px;top:0;width:2px;height:22px}#mira:after{top:10px;left:0;height:2px;width:22px}
+#abajo{position:absolute;left:50%;bottom:max(8px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:4px}
+#barras{display:flex;justify-content:space-between;width:100%;padding:0 2px;font-size:15px;line-height:1}
+#barras span{letter-spacing:-1px;filter:drop-shadow(0 0 2px #000)}
+#barra{display:flex;gap:3px;pointer-events:auto;padding:3px;background:rgba(0,0,0,.45);border-radius:10px;border:1px solid rgba(255,255,255,.15)}
+.ranura{width:46px;height:46px;border-radius:7px;background:rgba(255,255,255,.07);border:2px solid rgba(255,255,255,.1);position:relative;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.ranura img{width:30px;height:30px;image-rendering:pixelated;pointer-events:none}
+.ranura i{position:absolute;right:3px;bottom:1px;font:800 12px system-ui;font-style:normal;text-shadow:1px 1px 0 #000,0 0 3px #000;pointer-events:none}
+.ranura u{position:absolute;left:4px;right:4px;bottom:3px;height:3px;background:#39ff88;border-radius:2px;pointer-events:none}
+.ranura.sel{border-color:#fff;box-shadow:0 0 10px #20e3ff,inset 0 0 8px rgba(32,227,255,.5)}
+#nombreObj{font:700 13px system-ui;text-shadow:0 0 4px #000;min-height:16px;transition:opacity .4s}
+#avisos{position:absolute;left:50%;top:18%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px}
+#avisos div{background:rgba(10,5,25,.8);border:1px solid #20e3ff;border-radius:10px;padding:7px 14px;font:700 14px system-ui;box-shadow:0 0 12px rgba(32,227,255,.4);animation:sale 3.2s forwards}
+@keyframes sale{0%,80%{opacity:1}100%{opacity:0}}
+#info{position:absolute;left:8px;top:max(8px,env(safe-area-inset-top));font:600 11px ui-monospace,monospace;text-shadow:1px 1px 0 #000;opacity:.85;white-space:pre}
+#jefeBarra{position:absolute;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(420px,70vw);text-align:center;font:800 13px system-ui;letter-spacing:2px;color:#ff66e8;text-shadow:0 0 8px #ff2bd6}
+#jefeBarra div{height:9px;border:1px solid #ff2bd6;border-radius:5px;margin-top:4px;overflow:hidden;background:rgba(0,0,0,.5)}
+#jefeBarra div b{display:block;height:100%;background:linear-gradient(90deg,#ff2bd6,#9b59ff);box-shadow:0 0 10px #ff2bd6}
+#rojo{position:absolute;inset:0;background:radial-gradient(transparent 50%,rgba(255,0,40,.55));opacity:0;transition:opacity .25s}
+#agua{position:absolute;inset:0;background:rgba(20,70,180,.35);opacity:0}
+#burbujas{font-size:13px;min-height:14px}
+/* táctil */
+.tactil{position:fixed;z-index:6;pointer-events:auto}
+.tb{position:fixed;z-index:7;width:62px;height:62px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(20,10,40,.4);color:#fff;font:800 13px system-ui;display:flex;align-items:center;justify-content:center;pointer-events:auto;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.tb.on{background:rgba(32,227,255,.35);border-color:#20e3ff}
+#tSaltar{right:max(22px,env(safe-area-inset-right));bottom:110px;width:78px;height:78px;font-size:24px}
+#tAgachar{right:max(112px,calc(env(safe-area-inset-right) + 90px));bottom:40px}
+#tVolar{right:max(22px,env(safe-area-inset-right));bottom:200px}
+#tInv{right:max(14px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));width:52px;height:52px;border-radius:14px;font-size:22px}
+#tPausa{right:max(74px,calc(env(safe-area-inset-right) + 60px));top:max(14px,env(safe-area-inset-top));width:52px;height:52px;border-radius:14px;font-size:18px}
+#tChat{right:max(134px,calc(env(safe-area-inset-right) + 120px));top:max(14px,env(safe-area-inset-top));width:52px;height:52px;border-radius:14px;font-size:20px}
+#joy{position:fixed;width:120px;height:120px;margin:-60px;border-radius:50%;border:2px solid rgba(255,255,255,.3);background:rgba(255,255,255,.06);z-index:6;pointer-events:none;display:none}
+#joy b{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px;border-radius:50%;background:rgba(32,227,255,.45);border:2px solid #20e3ff}
+/* inventario */
+#inv{justify-content:flex-start}#inv .caja{width:min(760px,96vw);max-height:none;margin:auto 0}#sitioFab,.caja .sub{letter-spacing:0}
+@media (max-height:820px){.recetas,.paleta{max-height:30vh}.ranura{width:40px;height:40px}.rejilla{grid-template-columns:repeat(9,40px)}.ranura img{width:26px;height:26px}#inv .caja{padding:10px;gap:7px}}
+.pestanas{display:flex;gap:6px}.pestanas button{flex:1;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.05);color:#fff;font:800 13px system-ui;cursor:pointer}
+.pestanas button.sel{border-color:#39ff88;background:rgba(57,255,136,.15)}
+.rejilla{display:grid;grid-template-columns:repeat(9,46px);gap:4px;justify-content:center}
+.recetas{display:flex;flex-direction:column;gap:6px;overflow:auto;max-height:52vh;padding-right:4px}
+.receta{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);cursor:pointer}
+.receta.no{opacity:.38}.receta img{width:28px;height:28px;image-rendering:pixelated}
+.receta b{flex:1;font-size:14px}.receta small{display:flex;gap:4px;align-items:center;opacity:.85;font-size:12px}
+.receta small img{width:18px;height:18px}
+.receta em{font-style:normal;font-size:11px;padding:2px 6px;border-radius:6px;background:rgba(255,255,255,.1)}
+.paleta{display:grid;grid-template-columns:repeat(auto-fill,46px);gap:4px;max-height:52vh;overflow:auto;justify-content:center}
+#mano{position:fixed;pointer-events:none;z-index:30;width:36px;height:36px;display:none}
+#mano img{width:100%;height:100%;image-rendering:pixelated}
+#chatLog{position:absolute;left:8px;bottom:120px;max-width:min(420px,60vw);font:600 13px system-ui;text-shadow:1px 1px 0 #000;display:flex;flex-direction:column;gap:2px}
+#chatLog div{background:rgba(0,0,0,.35);padding:2px 6px;border-radius:6px;animation:sale 10s forwards}
+#cargando{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#0a0614}
+#cargando .barra{width:min(320px,70vw);height:8px;border-radius:5px;background:rgba(255,255,255,.1);overflow:hidden}
+#cargando .barra b{display:block;height:100%;width:0;background:linear-gradient(90deg,#39ff88,#20e3ff);transition:width .2s}
+.volver{position:fixed;left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));z-index:25;color:#fff;text-decoration:none;font:800 13px system-ui;padding:8px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.35)}
+.creditos{font-size:11px;opacity:.5;text-align:center;max-width:560px}
+</style>
+<script src="../comun/edad.js" defer></script>
+<script async src="../comun/three/es-module-shims.js"></script>
+<script type="importmap">{"imports":{"three":"../comun/three/three.module.js"}}</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud" class="oculto">
+  <div id="rojo"></div><div id="agua"></div>
+  <div id="mira"></div>
+  <div id="info"></div>
+  <div id="jefeBarra" class="oculto">LEVIATÁN DEL VACÍO<div><b id="jefeVida"></b></div></div>
+  <div id="avisos"></div>
+  <div id="chatLog"></div>
+  <div id="abajo">
+    <div id="nombreObj"></div>
+    <div id="burbujas"></div>
+    <div id="barras"><span id="corazones"></span><span id="comida"></span></div>
+    <div id="barra"></div>
+  </div>
+</div>
+
+<div id="tactil" class="oculto">
+  <div id="joy"><b></b></div>
+  <button class="tb" id="tSaltar">⤒</button>
+  <button class="tb" id="tAgachar">⤓</button>
+  <button class="tb oculto" id="tVolar">VOLAR</button>
+  <button class="tb" id="tInv">🎒</button>
+  <button class="tb" id="tPausa">❚❚</button>
+  <button class="tb oculto" id="tChat">💬</button>
+</div>
+
+<div id="menu" class="capa">
+  <a class="volver" href="../">← ARCADE</a>
+  <h1 class="logo">NEON<span>MUNDO</span></h1>
+  <p class="sub">Pica, construye y sobrevive. Fabrica herramientas, baja a las cuevas a por <b style="color:#ff2bd6">neonita</b>, forja la Llave del Vacío y derrota al <b style="color:#9b59ff">Leviatán</b>. Se juega aquí mismo, en el navegador, y se guarda en tu dispositivo.</p>
+  <div class="caja" id="misMundos"><h3>MIS MUNDOS</h3><div id="listaMundos"></div></div>
+  <div class="caja">
+    <h3>MUNDO NUEVO</h3>
+    <input class="txt" id="nombreNuevo" maxlength="24" placeholder="Nombre del mundo">
+    <div class="modos" id="modos">
+      <button data-m="supervivencia" style="--c:#39ff88" class="sel">SUPERVIVENCIA<small>Vida, hambre, monstruos de noche</small></button>
+      <button data-m="creativo" style="--c:#20e3ff">CREATIVO<small>Todos los bloques, volar, sin daño</small></button>
+      <button data-m="hardcore" style="--c:#ff3b5c">HARDCORE<small>Difícil y UNA sola vida: si mueres, el mundo se borra</small></button>
+      <button data-m="pacifico" style="--c:#ffd84a">PACÍFICO<small>Sin monstruos, la vida se recupera sola</small></button>
+    </div>
+    <div class="fila"><input class="txt" id="semilla" style="flex:1" maxlength="12" placeholder="Semilla (opcional)" inputmode="numeric"><button class="boton verde" id="crear">CREAR Y JUGAR</button></div>
+  </div>
+  <div class="caja">
+    <h3>JUGAR CON AMIGOS</h3>
+    <p class="sub" style="text-align:left">Uno abre su mundo (en pausa → <b>Abrir a amigos</b>) y los demás entran con el código de 5 letras.</p>
+    <div class="fila"><input class="txt" id="codigo" style="flex:1;text-transform:uppercase" maxlength="5" placeholder="CÓDIGO" autocapitalize="characters" autocomplete="off"><button class="boton rosa" id="unirse">UNIRSE</button></div>
+    <div id="estadoRed" class="sub"></div>
+  </div>
+  <p class="creditos">Neon Mundo es un juego original de Neon Arcade. Controles: WASD, ratón, espacio, Mayús (agacharse), Ctrl (correr), E (inventario), Q (soltar), 1-9. En táctil: joystick a la izquierda, arrastra para mirar, toca para usar/poner y mantén para picar.</p>
+</div>
+
+<div id="cargando" class="oculto"><h1 class="logo" style="font-size:34px">NEON<span>MUNDO</span></h1><div class="barra"><b id="cargaBarra"></b></div><div class="sub" id="cargaTxt">Generando el mundo…</div></div>
+
+<div id="inv" class="capa oculto">
+  <div class="caja">
+    <div class="pestanas" id="pestanas"><button data-p="fab" class="sel">⚒ FABRICAR</button><button data-p="crea" id="pestCrea">✦ CREATIVO</button><button data-p="cofre" id="pestCofre" class="oculto">▣ COFRE</button></div>
+    <div id="panelFab"><div class="sub" id="sitioFab" style="text-align:left;margin-bottom:6px"></div><div class="recetas" id="recetas"></div></div>
+    <div id="panelCrea" class="oculto"><div class="paleta" id="paleta"></div></div>
+    <div id="panelCofre" class="oculto"><div class="rejilla" id="cofreRej"></div></div>
+    <h3>INVENTARIO <small style="opacity:.6;font-weight:400;letter-spacing:0">· toca una casilla y luego otra para moverlas</small></h3>
+    <div class="rejilla" id="invRej"></div>
+    <div class="fila" style="justify-content:space-between"><button class="boton peq rojo" id="tirar">TIRAR LO ELEGIDO</button><button class="boton peq" id="cerrarInv">CERRAR</button></div>
+  </div>
+</div>
+
+<div id="pausa" class="capa oculto">
+  <h1 class="logo" style="font-size:40px">PAUSA</h1>
+  <button class="boton verde" id="seguir">SEGUIR</button>
+  <button class="boton rosa" id="abrirAmigos">ABRIR A AMIGOS</button>
+  <div id="codigoSala" class="sub"></div>
+  <div class="caja" style="width:min(420px,92vw)">
+    <h3>AJUSTES</h3>
+    <label class="fila">Distancia de visión <input type="range" id="optDist" min="3" max="10" style="flex:1"><b id="optDistV"></b></label>
+    <label class="fila">Sensibilidad <input type="range" id="optSens" min="2" max="20" style="flex:1"></label>
+    <label class="fila"><input type="checkbox" id="optInfo"> Mostrar coordenadas</label>
+  </div>
+  <button class="boton" id="salir">GUARDAR Y SALIR</button>
+</div>
+
+<div id="muerte" class="capa oculto" style="background:rgba(80,0,20,.6)">
+  <h1 class="logo" style="color:#ff3b5c;text-shadow:0 0 20px #ff3b5c">HAS MUERTO</h1>
+  <p class="sub" id="muerteTxt"></p>
+  <button class="boton rosa" id="reaparecer">REAPARECER</button>
+  <button class="boton peq" id="muerteSalir">SALIR AL MENÚ</button>
+</div>
+
+<div id="victoria" class="capa oculto">
+  <h1 class="logo">¡LEVIATÁN<span>VENCIDO!</span></h1>
+  <p class="sub">Has derrotado al guardián del Vacío. Se ha abierto un portal en el centro de la isla para volver a casa. Tu mundo sigue: construye, explora y vuelve cuando quieras.</p>
+  <button class="boton verde" id="victoriaOk">SEGUIR JUGANDO</button>
+</div>
+
+<div id="mano"><img alt=""></div>
+<noscript><h1>Neon Mundo</h1><p>Juego de bloques 3D gratis en el navegador. Activa JavaScript para jugar.</p></noscript>
+<script type="module" src="js/juego.js"></script>
+</body>
+</html>
