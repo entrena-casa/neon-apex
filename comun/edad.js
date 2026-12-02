@@ -16,7 +16,7 @@
   var MENSAJE_MS = 7000;      // tiempo del mensaje antes del vídeo
   var BASE = document.currentScript ? document.currentScript.src.replace(/edad\.js.*$/, '') : '/comun/';
   var VIDEO = BASE + 'media/entretenimiento.mp4';
-  var CDN = 'https://cdn.jsdelivr.net/npm/@vladmandic/human@3.3.6/';
+  var CDN = BASE + 'human/';   // copia propia (algunas redes bloquean jsdelivr)
   var API = ['https://neon-cuentas.caperuzocarlitos.workers.dev', 'https://neonapex-carreras.netlify.app/api'];
   var dbg = /#dbg/.test(location.hash);
 
@@ -49,7 +49,7 @@
       human = new H({
         modelBasePath: CDN + 'models/',
         backend: IOS || !hayWebGL() ? 'wasm' : 'webgl',
-        wasmPath: 'https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-backend-wasm@4.22.0/dist/',
+        wasmPath: CDN + 'wasm/',
         debug: false, async: true, warmup: 'none', cacheSensitivity: 0, filter: { enabled: false },
         face: {
           enabled: true,
