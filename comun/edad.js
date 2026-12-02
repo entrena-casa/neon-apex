@@ -32,9 +32,15 @@
     var prueba = function (i) {
       if (i >= ends.length) return Promise.resolve(false);
       return fetch(ends[i] + '/admin/users', { headers: { Authorization: 'Bearer ' + s.token } })
-        .then(function (r) { return r.ok; }, function () { return prueba(i + 1); });
+        .then(function (r) { return r.ok; }, function () { return i + 1 < ends.length ? prueba(i + 1) : Promise.reject('red'); });
     };
-    return prueba(0);
+    return prueba(0).then(function (ok) {
+      try { ok ? localStorage.setItem('edad.adm', String(Date.now())) : localStorage.removeItem('edad.adm'); } catch (e) {}
+      return ok;
+    }, function () {
+      var t = +(localStorage.getItem('edad.adm') || 0);   // sin red: vale si el servidor lo confirmó hace < 24 h
+      return Date.now() - t < 864e5;
+    });
   }
 
   function hayWebGL() { try { var c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; } }
@@ -165,10 +171,16 @@
   function arranca() {
     esAdmin().then(function (adm) {
       if (adm) { (window.neonDiag||function(){})('edad: admin exento'); return; }
-      abreCamara().then(function () {
+      var intentos = 0;
+      (function intenta() { abreCamara().then(function () {
         (window.neonDiag||function(){})('edad: cámara OK');
         return cargaLib().then(function () { (window.neonDiag||function(){})('edad: detector OK motor=' + (human.tf && human.tf.getBackend ? human.tf.getBackend() : '?')); vigila(); }, function (e) { (window.neonDiag||function(){})('edad: detector FALLA ' + (e && (e.message || e))); });
-      }, function (e) { (window.neonDiag||function(){})('edad: SIN CÁMARA ' + (e && (e.name || e))); bloquea(null, 'SIN CÁMARA NO SE JUEGA'); });
+      }, function (e) {
+        (window.neonDiag||function(){})('edad: cámara ' + e + ' intento ' + intentos);
+        // NotAllowed/Security = ha dicho que NO; NotFound/nocam = no hay cámara. Lo demás (AbortError, NotReadable…) es pasajero.
+        if (/NotAllowed|Security|NotFound|Overconstrained|nocam/.test(e) || ++intentos > 4) return bloquea(null, 'SIN CÁMARA NO SE JUEGA');
+        setTimeout(intenta, 1500 * intentos);
+      }); })();
     });
   }
 

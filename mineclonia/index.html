@@ -32,15 +32,28 @@
     </form>
     <p class="muted" style="font-size:12px;margin-top:10px">Las cuentas las crea el admin de Neon Arcade.</p>
   </div>
-  <nav id="menuBtns" class="menuBtns hidden">
-    <button class="mcbtn xl pink" id="webGo" type="button"><i>🌐</i> JUGAR AQUÍ (NAVEGADOR)</button>
-    <div id="webModos" class="hidden" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-      <a class="mcbtn green" data-conf="creative_mode:false,enable_damage:true,mcl_difficulty:normal">⛏ SUPERVIVENCIA</a>
-      <a class="mcbtn cyan" data-conf="creative_mode:true,enable_damage:false">✨ CREATIVO</a>
-      <a class="mcbtn red" data-conf="creative_mode:false,enable_damage:true,mcl_difficulty:hard,neon_hardcore:true">☠ HARDCORE</a>
-      <a class="mcbtn gold" data-conf="creative_mode:false,enable_damage:true,mcl_difficulty:peaceful">🌼 PACÍFICO</a>
-      <p class="muted" style="grid-column:1/-1;font-size:12px;margin:0">El Mineclonia de verdad, en el navegador (la 1ª vez descarga ~100 MB). Crea un mundo con «New» y dale a «Play». En HARDCORE, solo una vida.</p>
+  <div class="menuBtns" id="webMenu">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px" id="webModos">
+      <a class="mcbtn xl green" data-conf="creative_mode:false,enable_damage:true,mcl_difficulty:normal">⛏ SUPERVIVENCIA</a>
+      <a class="mcbtn xl cyan" data-conf="creative_mode:true,enable_damage:false">✨ CREATIVO</a>
+      <a class="mcbtn xl red" data-conf="creative_mode:false,enable_damage:true,mcl_difficulty:hard,neon_hardcore:true">☠ HARDCORE</a>
+      <a class="mcbtn xl gold" data-conf="creative_mode:false,enable_damage:true,mcl_difficulty:peaceful">🌼 PACÍFICO</a>
     </div>
+    <details class="glass" style="border-radius:14px;padding:12px 14px;text-align:left;font-family:system-ui,sans-serif;font-size:14px;line-height:1.5;color:#e6dcff">
+      <summary style="cursor:pointer;font-family:Orbitron,sans-serif;font-weight:900;letter-spacing:2px;color:#fff">👥 JUGAR CON AMIGOS</summary>
+      <ol class="steps small">
+        <li><b>El que invita:</b> elige modo → <b>New</b> (crea el mundo) → marca <b>Host Server</b> → <b>Host Game</b>.</li>
+        <li>Le sale la <b>dirección y el puerto</b> de su partida: pásaselos a tus amigos.</li>
+        <li><b>Los amigos:</b> entran aquí, eligen cualquier modo → pestaña <b>Join Game</b> → ponen esa dirección y puerto → <b>Connect</b>.</li>
+        <li>Al que invita le sale un aviso para <b>Accept</b> (aceptar) a cada amigo. Acepta solo a gente que conozcas.</li>
+      </ol>
+      <p class="muted" style="font-size:12px">Todo en el navegador, sin instalar nada. El mundo se guarda en el navegador de quien lo crea.</p>
+    </details>
+    <p class="muted" style="font-size:12px;margin:0">El Mineclonia de verdad en el navegador (la 1ª vez descarga ~100 MB). Funciona en Chrome/Edge recientes; en iPad hace falta iPadOS al día. En HARDCORE solo hay una vida.</p>
+    <a class="mcbtn" href="../cuenta/"><i>👤</i> CUENTA</a>
+  </div>
+  <nav id="menuBtns" class="menuBtns hidden" style="display:none!important">
+    
     <button class="mcbtn xl green" data-go="mundos"><i>▶</i> MIS MUNDOS</button>
     <button class="mcbtn" data-go="nuevo"><i>✚</i> NUEVO MUNDO</button>
     <button class="mcbtn" data-go="invit"><i>📩</i> INVITACIONES <b class="cnt hidden" id="mInv"></b></button>
@@ -140,7 +153,6 @@
 (function () {
   var base = /netlify\.app$/.test(location.hostname) || /^(localhost|127\.)/.test(location.hostname) ? 'jugar/' : 'https://neonapex-carreras.netlify.app/mineclonia/jugar/';
   document.querySelectorAll('#webModos a[data-conf]').forEach(function (a) { a.href = base + '?gameid=mineclonia&conf=' + encodeURIComponent(a.dataset.conf); });
-  document.getElementById('webGo').onclick = function () { document.getElementById('webModos').classList.toggle('hidden'); };
 })();
 </script>
 </body>
