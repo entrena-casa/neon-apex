@@ -32,14 +32,19 @@
     var prueba = function (i) {
       if (i >= ends.length) return Promise.resolve(false);
       return fetch(ends[i] + '/admin/users', { headers: { Authorization: 'Bearer ' + s.token } })
-        .then(function (r) { return r.ok; }, function () { return i + 1 < ends.length ? prueba(i + 1) : Promise.reject('red'); });
+        .then(function (r) {
+          if (r.ok) return true;
+          if (r.status === 401 || r.status === 403) return false;            // el servidor dice que NO es admin
+          return i + 1 < ends.length ? prueba(i + 1) : Promise.reject('red'); // fallo del servidor: como sin red
+        }, function () { return i + 1 < ends.length ? prueba(i + 1) : Promise.reject('red'); });
     };
     return prueba(0).then(function (ok) {
       try { ok ? localStorage.setItem('edad.adm', String(Date.now())) : localStorage.removeItem('edad.adm'); } catch (e) {}
       return ok;
     }, function () {
       var t = +(localStorage.getItem('edad.adm') || 0);   // sin red: vale si el servidor lo confirmó hace < 24 h
-      return Date.now() - t < 864e5;
+      if (Date.now() - t < 864e5) return true;
+      return new Promise(function (ok) { setTimeout(ok, 2500); }).then(function () { return prueba(0); }).catch(function () { return false; });
     });
   }
 
