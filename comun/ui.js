@@ -30,7 +30,7 @@ export function topbar(root = C.SITE, extra = '') {
   const paint = (unread = 0) => {
     const u = C.me();
     bar.querySelector('#tbAcc').innerHTML = u
-      ? `<span class="row" style="gap:8px;flex-wrap:nowrap"><a class="bell" href="${root}cuenta/#buzon" title="Buzón">🔔${unread ? `<b>${unread}</b>` : ''}</a><a class="pill" href="${root}cuenta/">${ava(u)}<span class="nm">${esc(u.name)}</span></a></span>`
+      ? `<span class="row" style="gap:8px;flex-wrap:nowrap">${u.admin ? `<a class="pill adm" href="${root}cuenta/#admin" title="Panel de admin">👑<span class="nm">ADMIN</span></a>` : ''}<a class="bell" href="${root}cuenta/#buzon" title="Buzón">🔔${unread ? `<b>${unread}</b>` : ''}</a><a class="pill" href="${root}cuenta/">${ava(u)}<span class="nm">${esc(u.name)}</span></a></span>`
       : `<a class="pill" href="${root}cuenta/" style="padding:6px 16px"><span>👤</span>ENTRAR</a>`;
   };
   paint();

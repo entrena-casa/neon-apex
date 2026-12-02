@@ -10,6 +10,7 @@ a{color:var(--cyan)}
 .topbar .logo span{text-shadow:0 0 8px var(--cyan),0 0 22px var(--cyan)}
 .topbar .sp{flex:1}
 .pill{display:inline-flex;align-items:center;gap:8px;padding:6px 12px 6px 6px;border-radius:40px;border:1.5px solid #3b2a6a;background:#0d0524cc;color:#fff;text-decoration:none;font-size:12px;font-weight:700;letter-spacing:1px;min-height:40px;transition:.15s}
+.pill.adm{border-color:var(--gold);color:var(--gold);padding:6px 12px;box-shadow:0 0 12px #ffd20044}
 .pill:hover{border-color:var(--cyan);box-shadow:0 0 14px #00f0ff55}
 .ava{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:14px;color:#05010f;background:var(--c,#00f0ff);box-shadow:0 0 12px var(--c,#00f0ff);flex:none}
 .ava.lg{width:72px;height:72px;font-size:32px}
