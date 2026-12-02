@@ -1,5 +1,7 @@
 // Neon Arcade — librería común: utilidades, lienzo, bucle, controles (teclado, mando, táctil),
 // sonido sintetizado, partículas, dibujo neón, salas multijugador (PeerJS) y pantalla de sala.
+import * as C from './cuentas.js';
+export { C as cuentas };
 export const $ = id => document.getElementById(id);
 export const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export const lerp = (a, b, t) => a + (b - a) * t;
@@ -16,7 +18,19 @@ export const store = {
   get(k, d) { try { const v = localStorage.getItem('arcade.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem('arcade.' + k, JSON.stringify(v)); } catch (e) {} },
 };
-export const myName = () => store.get('name', '') || 'PILOTO' + irnd(10, 99);
+export const myName = () => (C.me() && C.me().name.toUpperCase().slice(0, 14)) || store.get('name', '') || 'PILOTO' + irnd(10, 99);
+const GAME_NAMES = { arena: 'NEON ARENA', tanques: 'TANQUES REBOTE', snake: 'SNAKE ROYALE', futbol: 'FÚTBOL COCHES', apex: 'NEON APEX' };
+// aviso clicable de invitaciones (salas, mundos, amigos) en cualquier juego
+export function invitePopup(n) {
+  let box = document.getElementById('invBox');
+  if (!box) { box = document.createElement('div'); box.id = 'invBox'; document.body.appendChild(box); }
+  const a = document.createElement('a'); a.className = 'inv'; a.href = C.link(n);
+  a.innerHTML = `<span class="invI">📩</span><span>${C.describe(n)}</span><b>IR ▸</b>`;
+  box.appendChild(a); setTimeout(() => a.classList.add('on'), 30);
+  setTimeout(() => { a.classList.remove('on'); setTimeout(() => a.remove(), 400); }, 12000);
+  try { sfx.play('pick'); } catch (e) {}
+}
+if (C.logged() && !location.pathname.match(/\/(cuenta|mineclonia)\//)) C.watchInbox(n => n && invitePopup(n));
 
 // ---------- avisos ----------
 let toastT = 0;
@@ -317,7 +331,8 @@ export function lobby(el, room, opts = {}) {
   el.innerHTML = `
     <h2 class="h">MULTIJUGADOR</h2>
     <div class="col" style="width:min(460px,94vw)">
-      <input class="field" id="lbName" maxlength="14" placeholder="TU NOMBRE" value="${myName()}">
+      <input class="field" id="lbName" maxlength="14" placeholder="TU NOMBRE" value="${myName()}" ${C.logged() ? 'readonly title="Es tu nombre de Neon Arcade"' : ''}>
+      ${C.logged() ? '' : `<div class="status">¿Tienes cuenta? <a href="${C.SITE}cuenta/" style="color:var(--cyan)">Entra</a> para invitar a tus amigos por su nombre.</div>`}
       <div id="lbStart"><button class="btn pink" id="lbHost" style="width:100%">CREAR SALA</button>
         <div class="status">…o únete con el código de un amigo:</div>
         <div class="row" style="flex-wrap:nowrap"><input class="field" id="lbCode" maxlength="5" placeholder="CÓDIGO" style="border-color:var(--cyan)"><button class="btn" id="lbJoin">ENTRAR</button></div>
@@ -325,6 +340,8 @@ export function lobby(el, room, opts = {}) {
       <div id="lbRoom" class="hidden panel">
         <div style="font-size:11px;letter-spacing:3px;color:var(--dim)">CÓDIGO DE LA SALA</div><div class="code" id="lbCodeShow"></div>
         <div class="plist" id="lbList"></div>
+        <div id="lbInv" class="${C.logged() ? '' : 'hidden'}" style="margin:6px 0 4px"><div style="font-size:11px;letter-spacing:3px;color:var(--dim);margin-bottom:6px">INVITAR AMIGOS</div><div class="row" id="lbFriends" style="gap:6px"></div>
+          <div class="row" style="flex-wrap:nowrap;margin-top:6px"><input class="field" id="lbInvName" maxlength="20" placeholder="NOMBRE DE USUARIO" style="font-size:12px;padding:8px;text-transform:none"><button class="btn small" id="lbInvGo">INVITAR</button></div></div>
         <div id="lbOpts"></div>
         <button class="btn gold hidden" id="lbGo" style="width:100%;margin-top:8px">¡EMPEZAR!</button>
       </div>
@@ -333,6 +350,17 @@ export function lobby(el, room, opts = {}) {
     </div>`;
   const q = id => el.querySelector('#' + id);
   q('lbName').onchange = q('lbName').oninput = e => store.set('name', e.target.value.toUpperCase().slice(0, 14));
+  const gid = room.prefix.replace(/^neonarcade-|-$/g, '');
+  const sala = new URLSearchParams(location.search).get('sala'); if (sala) setTimeout(() => { q('lbCode').value = sala.toUpperCase(); }, 0);
+  const invite = async name => {
+    name = String(name || '').trim(); if (!name || !room.code) return;
+    try { await C.api.invite(name, GAME_NAMES[gid] || gid.toUpperCase(), room.code, `juegos/${gid}/?sala=${room.code}`); toast(`📩 Invitación enviada a <b>${C.esc(name)}</b>`); }
+    catch (e) { toast('⚠ ' + C.esc(e.message)); }
+  };
+  if (C.logged()) {
+    q('lbInvGo').onclick = () => { invite(q('lbInvName').value); q('lbInvName').value = ''; };
+    C.api.friends().then(fs => { q('lbFriends').innerHTML = fs.length ? fs.map(f => `<button class="btn small" data-f="${C.esc(f.name)}" style="--c:${f.color}">${f.online ? '🟢 ' : ''}${C.esc(f.name)}</button>`).join('') : '<span class="status">Añade amigos en Mi cuenta para invitarlos con un toque.</span>'; q('lbFriends').onclick = e => { const b = e.target.closest('[data-f]'); if (b) { invite(b.dataset.f); b.disabled = true; } }; }).catch(() => {});
+  }
   q('lbHost').onclick = () => room.host();
   q('lbJoin').onclick = () => room.join(q('lbCode').value);
   q('lbCode').onkeydown = e => { if (e.key === 'Enter') room.join(q('lbCode').value); };
