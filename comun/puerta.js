@@ -11,3 +11,10 @@
   var back = location.href.slice(root.length);
   location.replace(root + '?volver=' + encodeURIComponent(back));
 })();
+// En hostings que no sirven index.html de las carpetas (gamejolt.io), completar los enlaces internos.
+(function () {
+  if (!/gamejolt\.io$/.test(location.hostname)) return;
+  var fix = function (u) { try { var x = new URL(u, location.href); if (x.origin === location.origin && /\/$/.test(x.pathname)) { x.pathname += 'index.html'; return x.href; } } catch (e) {} return null; };
+  document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('a[href]'); if (!a || a.target === '_blank') return; var f = fix(a.getAttribute('href')); if (f) { e.preventDefault(); location.href = f; } }, true);
+  var asg = location.assign.bind(location); location.assign = function (u) { asg(fix(u) || u); };
+})();

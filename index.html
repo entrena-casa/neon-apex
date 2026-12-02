@@ -107,7 +107,7 @@ function gate() {
   const on = !C.logged();
   document.getElementById('gate').classList.toggle('hidden', !on);
   document.body.classList.toggle('locked', on);
-  if (!on && volver) location.replace(volver);
+  if (!on && volver) location.replace(/gamejolt\.io$/.test(location.hostname) ? volver.replace(/\/(?=[?#]|$)/, '/index.html') : volver);
 }
 document.getElementById('gForm').onsubmit = async e => {
   e.preventDefault(); const er = document.getElementById('gErr'); er.textContent = '';
