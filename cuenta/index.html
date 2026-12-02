@@ -74,10 +74,11 @@
           <div class="err" id="uErr"></div><button class="btn gold full">CREAR CUENTA</button>
         </form></div>
       <div class="card2" style="--acc:var(--gold)"><h3>RESUMEN</h3><div id="adStats" class="muted"></div></div>
-      <div class="card2" style="--acc:var(--gold)"><h3>🤖 CLAUDE (SOLO TÚ)</h3>
-        <p class="muted" style="margin-bottom:12px">Abre una sesión de Claude en tu PC desde aquí (iPad, móvil u otro ordenador) para cambiar los juegos y la web. Solo funciona con <b>tu</b> cuenta de Claude. Está <b>encerrada</b>: solo ve Neon Arcade y no puede tocar nada de Fidemia.</p>
-        <a class="btn gold full" href="https://claude.ai/code" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">ABRIR CLAUDE ▸</a>
-        <p class="muted" style="font-size:12px;margin-top:10px">Busca la sesión <b>«Juegos de L1T0S»</b>. Tu PC tiene que estar encendido.</p></div>
+      <div class="card2" style="--acc:var(--gold);grid-column:1/-1"><h3>🤖 CLAUDE (SOLO ADMINS)</h3>
+        <p class="muted" style="margin-bottom:8px">Pídele cambios en los juegos y la web. Trabaja en tu PC, <b>encerrado</b>: solo ve Neon Arcade, nada de Fidemia. Para publicar, pídele «publica».</p>
+        <div id="clEstado" class="muted" style="font-size:12px;margin-bottom:8px"></div>
+        <div id="clLog" style="max-height:52vh;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:12px;background:#05010fcc;border:1px solid #2f2058;font-family:system-ui,sans-serif;font-size:14px;line-height:1.45"></div>
+        <form id="clForm" style="display:flex;gap:8px;margin-top:10px"><textarea id="clTxt" rows="2" placeholder="Ej.: haz que en Rompebloques la bola vaya más rápida y publica" style="flex:1;resize:vertical;min-height:46px;padding:10px;border-radius:10px;background:#0d0524;color:#fff;border:1.5px solid #3b2a6a;font:15px system-ui,sans-serif"></textarea><button class="btn gold" id="clGo">ENVIAR ▸</button></form></div>
 
     </div>
     <div class="card2" style="--acc:var(--gold)"><h3>CUENTAS</h3><div style="overflow-x:auto"><table><thead><tr><th>JUGADOR</th><th class="hideM">ÚLTIMA VEZ</th><th class="hideM">MUNDOS</th><th></th></tr></thead><tbody id="uList"></tbody></table></div></div>
@@ -117,6 +118,7 @@ function go(t) {
   document.querySelectorAll('.tab[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === t));
   history.replaceState(null, '', '#' + t);
   ({ amigos: loadFriends, buzon: loadInbox, admin: loadAdmin, ajustes: loadSettings })[t]?.();
+  clearInterval(clT); if (t === 'admin') { loadClaude(); clT = setInterval(loadClaude, 2500); }
 }
 $('tabs').onclick = e => { const b = e.target.closest('[data-t]'); if (b) go(b.dataset.t); };
 addEventListener('hashchange', () => C.me() && go(location.hash.slice(1)));
@@ -172,6 +174,25 @@ $('fUser').onsubmit = async e => {
     loadAdmin();
   } catch (er) { $('uErr').textContent = er.message; }
 };
+// ---- chat con Claude (lo atiende el agente del PC) ----
+var clT = 0, clN = "";
+async function loadClaude() {
+  if (document.hidden) return;
+  let r; try { r = await C.call('/claude'); } catch (e) { $('clEstado').textContent = '⚠ ' + e.message; return; }
+  const vivo = r.ahora - r.agente < 30e3;
+  $('clEstado').innerHTML = vivo ? '<span style="color:var(--green)">● Claude conectado (tu PC está encendido)</span>' : '<span style="color:var(--red)">● Claude desconectado: enciende el PC (y el servicio neon-agente)</span>';
+  const html = r.items.map(m => `<div style="align-self:flex-end;max-width:85%;background:#2a1557;padding:8px 12px;border-radius:12px 12px 2px 12px;white-space:pre-wrap">${esc(m.texto)}</div>` +
+    `<div style="align-self:flex-start;max-width:92%;background:#101a2e;border:1px solid #20e3ff33;padding:8px 12px;border-radius:12px 12px 12px 2px;white-space:pre-wrap">${m.estado === 'nuevo' ? '<i class="muted">⏳ en cola…</i>' : esc(m.respuesta || '…')}${m.estado === 'trabajando' ? ' <i class="muted">✍ trabajando</i>' : ''}</div>`).join('') || '<div class="muted">Aún no hay mensajes.</div>';
+  if (html !== clN) { const L = $('clLog'), abajo = L.scrollHeight - L.scrollTop - L.clientHeight < 40; L.innerHTML = clN = html; if (abajo) L.scrollTop = L.scrollHeight; }
+}
+$('clForm').onsubmit = async e => {
+  e.preventDefault(); const t = $('clTxt').value.trim(); if (!t) return;
+  $('clGo').disabled = true;
+  try { await C.call('/claude', { method: 'POST', body: { texto: t } }); $('clTxt').value = ''; await loadClaude(); $('clLog').scrollTop = 1e9; } catch (er) { say(esc(er.message)); }
+  $('clGo').disabled = false;
+};
+$('clTxt').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('clForm').requestSubmit(); } };
+
 async function loadAdmin() {
   try {
     const [us, ws] = await Promise.all([C.api.users(), C.api.allWorlds()]);
