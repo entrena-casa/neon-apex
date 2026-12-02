@@ -79,7 +79,7 @@
         // si apagan la cámara o quitan el permiso a media partida → bloqueo
         s.getVideoTracks().forEach(function (t) { t.addEventListener('ended', function () { bloquea(null, 'SIN CÁMARA NO SE JUEGA'); }); });
         return video.play().catch(function () {});
-      }, function () { return Promise.reject('nocam'); });
+      }, function (e) { return Promise.reject((e && e.name) || 'nocam'); });
   }
 
   // devuelve {edad, falsa} de la cara clara de mayor edad, o null si no hay ninguna clara
@@ -108,6 +108,7 @@
 
   function bloquea(edad, motivo) {
     if (bloqueado) return;
+    (window.neonDiag||function(){})('edad: BLOQUEO ' + (motivo || '') + (edad ? ' ≈' + Math.round(edad) : ''));
     bloqueado = true; clearInterval(timer);
     // Para el juego: sonido, pantalla completa, puntero.
     document.querySelectorAll('audio,video').forEach(function (m) { if (m !== video) try { m.pause(); } catch (e) {} });
@@ -163,10 +164,11 @@
 
   function arranca() {
     esAdmin().then(function (adm) {
-      if (adm) { if (dbg) console.log('[edad] admin: exento'); return; }
+      if (adm) { (window.neonDiag||function(){})('edad: admin exento'); return; }
       abreCamara().then(function () {
-        return cargaLib().then(vigila, function () { if (dbg) console.log('[edad] sin detector'); });
-      }, function () { bloquea(null, 'SIN CÁMARA NO SE JUEGA'); });
+        (window.neonDiag||function(){})('edad: cámara OK');
+        return cargaLib().then(function () { (window.neonDiag||function(){})('edad: detector OK motor=' + (human.tf && human.tf.getBackend ? human.tf.getBackend() : '?')); vigila(); }, function (e) { (window.neonDiag||function(){})('edad: detector FALLA ' + (e && (e.message || e))); });
+      }, function (e) { (window.neonDiag||function(){})('edad: SIN CÁMARA ' + (e && (e.name || e))); bloquea(null, 'SIN CÁMARA NO SE JUEGA'); });
     });
   }
 

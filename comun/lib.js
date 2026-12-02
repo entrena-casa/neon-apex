@@ -274,7 +274,7 @@ export class Room {
   constructor(game, max = 8) { this.prefix = 'neonarcade-' + game + '-'; this.max = max; this.role = null; this.code = ''; this.peer = null; this.conns = new Map(); this.hostConn = null; this.myId = ''; this.players = []; this.status = ''; this.onChange = null; this.onMsg = null; this.onStart = null; this.onLeave = null; }
   get isHost() { return this.role === 'host'; }
   get online() { return !!this.role; }
-  _st(s) { this.status = s; this.onChange && this.onChange(); }
+  _st(s) { this.status = s; this.onChange && this.onChange(); if (/rror|No |no existe/i.test(s) && window.neonDiag) neonDiag('salas: ' + s); }
   _roster() { this.players.forEach((p, i) => p.color = COLORS[i % COLORS.length]); this.broadcast({ t: '_pl', list: this.players }); this.onChange && this.onChange(); }
   async host() {
     try { await loadPeer(); } catch (e) { this._st('No llego al servidor de salas. ¿Tienes internet?'); return; }

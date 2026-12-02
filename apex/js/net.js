@@ -17,7 +17,7 @@ function loadPeer() {
   });
 }
 const changed = () => net.onChange && net.onChange();
-const setStatus = s => { net.status = s; changed(); };
+const setStatus = s => { net.status = s; changed(); if (/rror|Sin |No /.test(s) && window.neonDiag) neonDiag('apex salas: ' + s); };
 const clean = s => String(s || '').slice(0, 14);
 
 export async function hostLobby() {

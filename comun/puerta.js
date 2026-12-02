@@ -18,3 +18,17 @@
   document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('a[href]'); if (!a || a.target === '_blank') return; var f = fix(a.getAttribute('href')); if (f) { e.preventDefault(); location.href = f; } }, true);
   var asg = location.assign.bind(location); location.assign = function (u) { asg(fix(u) || u); };
 })();
+/* Diagnóstico: manda los errores de este navegador al servidor (solo con sesión) para poder arreglarlos */
+(function () {
+  var n = 0, s = null;
+  try { s = JSON.parse(localStorage.getItem('arcade.cuenta') || 'null'); } catch (e) {}
+  if (!s || !s.token) { window.neonDiag = function () {}; return; }
+  var api = /netlify\.app$/.test(location.hostname) ? location.origin + '/api' : 'https://neon-cuentas.caperuzocarlitos.workers.dev';
+  window.neonDiag = function (msg) {
+    if (n++ > 25) return;
+    try { fetch(api + '/diag', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + s.token }, body: JSON.stringify({ page: location.pathname + location.hash, msg: String(msg).slice(0, 800) }) }).catch(function () {}); } catch (e) {}
+  };
+  window.addEventListener('error', function (e) { neonDiag('ERROR ' + (e.message || (e.target && (e.target.src || e.target.href)) || '?') + (e.filename ? ' @' + e.filename.split('/').pop() + ':' + e.lineno : '')); }, true);
+  window.addEventListener('unhandledrejection', function (e) { neonDiag('PROMESA ' + (e.reason && (e.reason.message || e.reason)) ); });
+  neonDiag('ABRE ' + innerWidth + 'x' + innerHeight + ' táctil=' + (navigator.maxTouchPoints || 0));
+})();
