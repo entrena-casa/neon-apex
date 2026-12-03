@@ -93,6 +93,50 @@ input.txt{font:600 16px system-ui;padding:11px 12px;border-radius:10px;border:1p
 #cargando .barra b{display:block;height:100%;width:0;background:linear-gradient(90deg,#39ff88,#20e3ff);transition:width .2s}
 .volver{position:fixed;left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));z-index:25;color:#fff;text-decoration:none;font:800 13px system-ui;padding:8px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.35)}
 .creditos{font-size:11px;opacity:.5;text-align:center;max-width:560px}
+/* ===== estilo clásico de juego de bloques: paneles grises con relieve, ranuras cuadradas, iconos pixel ===== */
+#abajo{gap:3px}
+#barras{padding:0 1px}
+#barras span{display:flex;gap:0;letter-spacing:0;filter:none}
+#barras img,#burbujas img{width:18px;height:18px;image-rendering:pixelated;display:block}
+#burbujas{display:flex;justify-content:flex-end;width:100%;min-height:18px}
+#xp{position:relative;width:100%;height:7px;background:#1b1b1b;border:1px solid #000;margin:1px 0 2px}
+#xp b{display:block;height:100%;width:0;background:linear-gradient(#a4ff6a,#5fd52f 60%,#3d9a1a)}
+#xp span{position:absolute;left:50%;top:-15px;transform:translateX(-50%);font:900 15px ui-monospace,monospace;color:#80ff20;text-shadow:1px 0 #000,-1px 0 #000,0 1px #000,0 -1px #000,2px 2px #0008}
+#barra{gap:0;padding:0;border-radius:0;background:rgba(0,0,0,.35);border:3px solid #111;outline:2px solid rgba(255,255,255,.18)}
+#barra .ranura{border-radius:0;background:rgba(139,139,139,.32);border:2px solid;border-color:#3a3a3a #9a9a9a #9a9a9a #3a3a3a}
+#barra .ranura.sel{border:3px solid #fff;outline:2px solid #000;outline-offset:-5px;box-shadow:none;z-index:1}
+.ranura i{font:900 14px ui-monospace,monospace;color:#fff;text-shadow:2px 2px 0 #3f3f3f;right:2px;bottom:0}
+.ranura u{left:4px;right:4px;bottom:3px;height:3px;border-radius:0;background:#2ff02f;box-shadow:0 1px 0 #000}
+#nombreObj{font:800 14px ui-monospace,monospace;text-shadow:2px 2px 0 #3f3f3f}
+/* inventario: panel gris claro */
+#inv .caja{background:#c6c6c6;color:#3f3f3f;border-radius:4px;border:3px solid;border-color:#fff #555 #555 #fff;box-shadow:0 0 0 3px #000,0 12px 40px #000a}
+#inv .caja h3,#inv .caja .sub,#inv .caja b,#inv .caja small,#sitioFab{color:#3f3f3f;text-shadow:none}
+#inv .ranura{border-radius:0;background:#8b8b8b;border:2px solid;border-color:#373737 #fff #fff #373737}
+#inv .ranura:hover{background:#a5a5a5}
+#inv .ranura.sel{border-color:#fff;box-shadow:inset 0 0 0 2px #fff}
+#inv .rejilla{gap:0}
+.pestanas button{border-radius:0;background:#8b8b8b;color:#fff;border:2px solid;border-color:#fff #373737 #373737 #fff;text-shadow:1px 1px 0 #3f3f3f}
+.pestanas button.sel{background:#c6c6c6;color:#3f3f3f;border-color:#fff #555 #c6c6c6 #fff;text-shadow:none}
+#inv .receta{border-radius:0;background:#8b8b8b;color:#fff;border:2px solid;border-color:#373737 #fff #fff #373737}
+#inv .receta b,#inv .receta small{color:#fff;text-shadow:1px 1px 0 #3f3f3f}
+#inv .receta:hover{background:#a5a5a5}
+#inv .receta em{border-radius:0;background:#555;color:#fff}
+#inv .boton{border-radius:0;background:#8b8b8b;color:#fff;border:2px solid;border-color:#fff #373737 #373737 #fff;box-shadow:none;text-shadow:2px 2px 0 #3f3f3f;font-family:ui-monospace,monospace}
+#inv .boton:hover{background:#a5a5ff;background:#9a9ab8}
+#invRej .ranura:nth-child(n+28){margin-top:8px}
+#fabZona{display:flex;flex-direction:column;align-items:center;gap:4px;padding:4px 0}
+#fabTit{font:800 14px ui-monospace,monospace;color:#3f3f3f}
+#fabFila{display:flex;align-items:center;gap:18px}
+#fabRej{display:grid;gap:0}
+#fabRej.r2{grid-template-columns:repeat(2,46px)}#fabRej.r3{grid-template-columns:repeat(3,46px)}
+#fabFlecha{width:0;height:0;border-top:14px solid transparent;border-bottom:14px solid transparent;border-left:22px solid #8b8b8b;position:relative;margin-left:12px}
+#fabFlecha:before{content:'';position:absolute;left:-40px;top:-5px;width:20px;height:10px;background:#8b8b8b}
+#inv #fabRes{width:62px;height:62px}#inv #fabRes img{width:40px;height:40px}
+#inv #fabRes.listo{background:#a5c58b;cursor:pointer}
+.recetas{max-height:24vh}
+@media (max-height:820px){#fabRej.r2{grid-template-columns:repeat(2,40px)}#fabRej.r3{grid-template-columns:repeat(3,40px)}.recetas{max-height:18vh}}
+#barras img,#burbujas img{width:20px;height:20px}
+@media (max-height:820px){#barras img,#burbujas img{width:17px;height:17px}}
 </style>
 <script src="../comun/edad.js" defer></script>
 <script async src="../comun/three/es-module-shims.js"></script>
@@ -102,7 +146,7 @@ input.txt{font:600 16px system-ui;padding:11px 12px;border-radius:10px;border:1p
 <canvas id="c"></canvas>
 
 <div id="hud" class="oculto">
-  <div id="rojo"></div><div id="agua"></div>
+  <div id="rojo"></div><div id="agua"></div><div id="noche" style="position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:5"></div>
   <div id="mira"></div>
   <div id="info"></div>
   <div id="jefeBarra" class="oculto">LEVIATÁN DEL VACÍO<div><b id="jefeVida"></b></div></div>
@@ -112,6 +156,7 @@ input.txt{font:600 16px system-ui;padding:11px 12px;border-radius:10px;border:1p
     <div id="nombreObj"></div>
     <div id="burbujas"></div>
     <div id="barras"><span id="corazones"></span><span id="comida"></span></div>
+    <div id="xp"><b></b><span></span></div>
     <div id="barra"></div>
   </div>
 </div>
@@ -156,7 +201,7 @@ input.txt{font:600 16px system-ui;padding:11px 12px;border-radius:10px;border:1p
 <div id="inv" class="capa oculto">
   <div class="caja">
     <div class="pestanas" id="pestanas"><button data-p="fab" class="sel">⚒ FABRICAR</button><button data-p="crea" id="pestCrea">✦ CREATIVO</button><button data-p="cofre" id="pestCofre" class="oculto">▣ COFRE</button></div>
-    <div id="panelFab"><div class="sub" id="sitioFab" style="text-align:left;margin-bottom:6px"></div><div class="recetas" id="recetas"></div></div>
+    <div id="panelFab"><div id="fabZona"><div id="fabTit"></div><div id="fabFila"><div id="fabRej"></div><div id="fabFlecha"></div><div id="fabRes" class="ranura"></div></div></div><div class="sub" id="sitioFab" style="text-align:left;margin:6px 0"></div><div class="recetas" id="recetas"></div></div>
     <div id="panelCrea" class="oculto"><div class="paleta" id="paleta"></div></div>
     <div id="panelCofre" class="oculto"><div class="rejilla" id="cofreRej"></div></div>
     <h3>INVENTARIO <small style="opacity:.6;font-weight:400;letter-spacing:0">· toca una casilla y luego otra para moverlas</small></h3>

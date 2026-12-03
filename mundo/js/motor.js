@@ -16,15 +16,16 @@ escena.add(camara);
 export let atlas = null;
 export const U = { uDia: { value: 1 }, uNiebla: { value: new THREE.Color(0x9ec9ff) }, uLejos: { value: 90 }, uTiempo: { value: 0 }, uMapa: { value: null }, uVacio: { value: 0 } };
 
-const VS = `attribute vec3 luz; varying vec2 vUv; varying vec3 vL; varying float vD;
+const VS = `attribute vec3 luz; varying vec2 vUv; varying vec3 vL; varying float vD; varying vec3 vP;
 uniform float uTiempo;
-void main(){ vUv = uv; vL = luz; vec4 mv = modelViewMatrix * vec4(position,1.0); vD = length(mv.xyz); gl_Position = projectionMatrix * mv; }`;
+void main(){ vUv = uv; vL = luz; vP = position; vec4 mv = modelViewMatrix * vec4(position,1.0); vD = length(mv.xyz); gl_Position = projectionMatrix * mv; }`;
 const FS = (agua) => `uniform sampler2D uMapa; uniform float uDia; uniform vec3 uNiebla; uniform float uLejos; uniform float uVacio;
-varying vec2 vUv; varying vec3 vL; varying float vD;
+uniform float uTiempo; varying vec2 vUv; varying vec3 vL; varying float vD; varying vec3 vP;
 float curva(float l){ return pow(0.8, (1.0 - l) * 15.0); }
 void main(){ vec4 t = texture2D(uMapa, vUv); ${agua ? '' : 'if (t.a < 0.5) discard;'}
   float s = curva(vL.x) * uDia; float b = curva(vL.y);
   vec3 col = t.rgb * (max(s, 0.035) + b * vec3(1.0, 0.85, 0.75)) * vL.z;
+  ${agua ? 'float w = sin(vP.x * 1.7 + uTiempo * 1.6) * sin(vP.z * 1.3 - uTiempo * 1.2) + sin((vP.x + vP.z) * 0.9 + uTiempo * 0.8) * 0.5; col *= 0.9 + w * 0.08; col += vec3(0.6, 0.8, 1.0) * smoothstep(1.15, 1.45, w) * 0.18 * max(s, 0.2);' : ''}
   col = mix(col, col * vec3(0.8, 0.7, 1.15), uVacio);
   float f = smoothstep(uLejos * 0.55, uLejos, vD);
   gl_FragColor = vec4(mix(col, uNiebla, f), ${agua ? '0.78' : '1.0'}); }`;
@@ -101,7 +102,7 @@ export function cieloHora(hora, vacio, bajoAgua) {
     const tarde = Math.max(0, 1 - Math.abs(alto) * 4);
     cB.copy(cA).lerp(colTarde, tarde * 0.8); cB.lerp(new THREE.Color(0xd8ecff), dia > 0.8 ? 0.5 : 0.15);
   }
-  U.uDia.value = dia; U.uVacio.value = vacio ? 1 : 0;
+  U.uDia.value = dia; U.uVacio.value = vacio ? 1 : 0; U.uTiempo.value = performance.now() / 1000 % 1000;
   cielo.material.uniforms.arriba.value.copy(cA); cielo.material.uniforms.abajo.value.copy(cB);
   U.uNiebla.value.copy(bajoAgua ? new THREE.Color(0x0f3a7a) : cB);
   cielo.position.copy(camara.position);

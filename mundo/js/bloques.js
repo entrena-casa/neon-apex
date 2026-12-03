@@ -7,51 +7,54 @@ export const B = {
   AGUA: 10, CRISTAL: 11, CARBON: 12, HIERRO: 13, ORO: 14, NEONITA: 15, LECHO: 16, NIEVE: 17, MESA: 18, HORNO: 19,
   LADRILLO: 20, OBSIDIANA: 21, CACTUS: 22, PIEDRA_PULIDA: 23, LAMPARA: 24, PIEDRA_VACIO: 25, NUCLEO: 26, PORTAL: 27,
   LANA: 28, PIEDRA_PROFUNDA: 29, ARENISCA: 30, CALABAZA: 31, TRONCO_OSCURO: 32, HOJAS_OSCURAS: 33, HIELO: 34,
-  HIERBA: 35, FLOR: 36, FLOR_AZUL: 37, ANTORCHA: 38, COFRE: 39,
+  HIERBA: 35, FLOR: 36, FLOR_AZUL: 37, ANTORCHA: 38, COFRE: 39, CAMA: 40,
+  AGUA_F: 41, // 41..47 = agua corriendo, nivel 1..7
 };
 // dureza (s a mano), herramienta buena, nivel mínimo para soltar algo, lo que suelta
 export const BLOQ = [];
 const def = (id, nombre, tex, o = {}) => BLOQ[id] = Object.assign({ id, nombre, tex, solido: true, transp: false, dureza: 1, herr: null, nivel: 0, suelta: id, luz: 0 }, o);
 def(B.AIRE, 'Aire', null, { solido: false, transp: true, dureza: 0, suelta: 0 });
-def(B.CESPED, 'Césped', ['cesped_arriba', 'cesped_lado', 'tierra'], { dureza: 0.9, herr: 'pala', suelta: B.TIERRA });
-def(B.TIERRA, 'Tierra', ['tierra'], { dureza: 0.75, herr: 'pala' });
-def(B.PIEDRA, 'Piedra', ['piedra'], { dureza: 2.5, herr: 'pico', nivel: 1, suelta: B.ROCA });
-def(B.ROCA, 'Roca', ['roca'], { dureza: 3, herr: 'pico', nivel: 1 });
-def(B.ARENA, 'Arena', ['arena'], { dureza: 0.75, herr: 'pala', cae: true });
-def(B.GRAVA, 'Grava', ['grava'], { dureza: 0.9, herr: 'pala', cae: true });
-def(B.TRONCO, 'Tronco', ['tronco_arriba', 'tronco_lado', 'tronco_arriba'], { dureza: 3, herr: 'hacha' });
-def(B.TABLONES, 'Tablones', ['tablones'], { dureza: 3, herr: 'hacha' });
-def(B.HOJAS, 'Hojas', ['hojas'], { dureza: 0.3, transp: true, recorte: true, suelta: -1 });
+def(B.CESPED, 'Césped', ['cesped_arriba', 'cesped_lado', 'tierra'], { dureza: 0.6, herr: 'pala', suelta: B.TIERRA });
+def(B.TIERRA, 'Tierra', ['tierra'], { dureza: 0.5, herr: 'pala' });
+def(B.PIEDRA, 'Piedra', ['piedra'], { dureza: 1.5, herr: 'pico', nivel: 1, suelta: B.ROCA });
+def(B.ROCA, 'Roca', ['roca'], { dureza: 2, herr: 'pico', nivel: 1 });
+def(B.ARENA, 'Arena', ['arena'], { dureza: 0.5, herr: 'pala', cae: true });
+def(B.GRAVA, 'Grava', ['grava'], { dureza: 0.6, herr: 'pala', cae: true });
+def(B.TRONCO, 'Tronco', ['tronco_arriba', 'tronco_lado', 'tronco_arriba'], { dureza: 2, herr: 'hacha' });
+def(B.TABLONES, 'Tablones', ['tablones'], { dureza: 2, herr: 'hacha' });
+def(B.HOJAS, 'Hojas', ['hojas'], { dureza: 0.2, transp: true, recorte: true, suelta: -1 });
 def(B.AGUA, 'Agua', ['agua'], { solido: false, transp: true, liquido: true, dureza: -1, suelta: 0 });
-def(B.CRISTAL, 'Cristal', ['cristal'], { dureza: 0.4, transp: true, recorte: true, suelta: 0 });
+def(B.CRISTAL, 'Cristal', ['cristal'], { dureza: 0.3, transp: true, recorte: true, suelta: 0 });
 def(B.CARBON, 'Carbón', ['mena_carbon'], { dureza: 3, herr: 'pico', nivel: 1, suelta: 'carbon' });
-def(B.HIERRO, 'Mena de hierro', ['mena_hierro'], { dureza: 3.5, herr: 'pico', nivel: 2 });
-def(B.ORO, 'Mena de oro', ['mena_oro'], { dureza: 3.5, herr: 'pico', nivel: 3 });
-def(B.NEONITA, 'Neonita', ['mena_neonita'], { dureza: 4, herr: 'pico', nivel: 3, suelta: 'neonita', luz: 6 });
+def(B.HIERRO, 'Mena de hierro', ['mena_hierro'], { dureza: 3, herr: 'pico', nivel: 2 });
+def(B.ORO, 'Mena de oro', ['mena_oro'], { dureza: 3, herr: 'pico', nivel: 3 });
+def(B.NEONITA, 'Neonita', ['mena_neonita'], { dureza: 3, herr: 'pico', nivel: 3, suelta: 'neonita', luz: 6 });
 def(B.LECHO, 'Roca madre', ['lecho'], { dureza: -1 });
-def(B.NIEVE, 'Césped nevado', ['nieve', 'nieve_lado', 'tierra'], { dureza: 0.9, herr: 'pala', suelta: B.TIERRA });
-def(B.MESA, 'Mesa de trabajo', ['mesa_arriba', 'mesa_lado', 'tablones'], { dureza: 3, herr: 'hacha' });
-def(B.HORNO, 'Horno', ['horno_arriba', 'horno_frente', 'horno_arriba'], { dureza: 4, herr: 'pico', nivel: 1 });
-def(B.LADRILLO, 'Ladrillos', ['ladrillo'], { dureza: 4, herr: 'pico', nivel: 1 });
-def(B.OBSIDIANA, 'Obsidiana', ['obsidiana'], { dureza: 25, herr: 'pico', nivel: 4 });
-def(B.CACTUS, 'Cactus', ['cactus_arriba', 'cactus_lado', 'cactus_arriba'], { dureza: 0.6, dano: 1 });
-def(B.PIEDRA_PULIDA, 'Piedra pulida', ['piedra_pulida'], { dureza: 3, herr: 'pico', nivel: 1 });
-def(B.LAMPARA, 'Lámpara neón', ['lampara'], { dureza: 0.6, luz: 15 });
-def(B.PIEDRA_VACIO, 'Piedra del Vacío', ['piedra_vacio'], { dureza: 4, herr: 'pico', nivel: 1 });
+def(B.NIEVE, 'Césped nevado', ['nieve', 'nieve_lado', 'tierra'], { dureza: 0.6, herr: 'pala', suelta: B.TIERRA });
+def(B.MESA, 'Mesa de trabajo', ['mesa_arriba', 'mesa_lado', 'tablones'], { dureza: 2.5, herr: 'hacha' });
+def(B.HORNO, 'Horno', ['horno_arriba', 'horno_frente', 'horno_arriba'], { dureza: 3.5, herr: 'pico', nivel: 1 });
+def(B.LADRILLO, 'Ladrillos', ['ladrillo'], { dureza: 2, herr: 'pico', nivel: 1 });
+def(B.OBSIDIANA, 'Obsidiana', ['obsidiana'], { dureza: 50, herr: 'pico', nivel: 4 });
+def(B.CACTUS, 'Cactus', ['cactus_arriba', 'cactus_lado', 'cactus_arriba'], { dureza: 0.4, dano: 1 });
+def(B.PIEDRA_PULIDA, 'Piedra pulida', ['piedra_pulida'], { dureza: 1.5, herr: 'pico', nivel: 1 });
+def(B.LAMPARA, 'Lámpara neón', ['lampara'], { dureza: 0.3, luz: 15 });
+def(B.PIEDRA_VACIO, 'Piedra del Vacío', ['piedra_vacio'], { dureza: 3, herr: 'pico', nivel: 1 });
 def(B.NUCLEO, 'Núcleo del Leviatán', ['nucleo'], { dureza: 1.5, luz: 15, suelta: 0 });
 def(B.PORTAL, 'Portal', ['portal'], { solido: false, transp: true, dureza: -1, suelta: 0, luz: 12 });
-def(B.LANA, 'Lana', ['lana'], { dureza: 1 });
-def(B.PIEDRA_PROFUNDA, 'Pizarra profunda', ['pizarra'], { dureza: 4, herr: 'pico', nivel: 1 });
-def(B.ARENISCA, 'Arenisca', ['arenisca'], { dureza: 1.5, herr: 'pico', nivel: 1 });
+def(B.LANA, 'Lana', ['lana'], { dureza: 0.8 });
+def(B.PIEDRA_PROFUNDA, 'Pizarra profunda', ['pizarra'], { dureza: 3, herr: 'pico', nivel: 1 });
+def(B.ARENISCA, 'Arenisca', ['arenisca'], { dureza: 0.8, herr: 'pico', nivel: 1 });
 def(B.CALABAZA, 'Calabaza', ['calabaza_arriba', 'calabaza_lado', 'calabaza_arriba'], { dureza: 1, herr: 'hacha' });
-def(B.TRONCO_OSCURO, 'Tronco de pino', ['tronco_arriba', 'pino_lado', 'tronco_arriba'], { dureza: 3, herr: 'hacha' });
-def(B.HOJAS_OSCURAS, 'Hojas de pino', ['hojas_pino'], { dureza: 0.3, transp: true, recorte: true, suelta: -1 });
+def(B.TRONCO_OSCURO, 'Tronco de pino', ['tronco_arriba', 'pino_lado', 'tronco_arriba'], { dureza: 2, herr: 'hacha' });
+def(B.HOJAS_OSCURAS, 'Hojas de pino', ['hojas_pino'], { dureza: 0.2, transp: true, recorte: true, suelta: -1 });
 def(B.HIERBA, 'Hierba alta', ['hierba_alta'], { solido: false, transp: true, cruz: true, dureza: 0, suelta: 'trigo', prob: 0.2 });
 def(B.FLOR, 'Flor neón', ['flor'], { solido: false, transp: true, cruz: true, dureza: 0 });
 def(B.FLOR_AZUL, 'Flor azul', ['flor_azul'], { solido: false, transp: true, cruz: true, dureza: 0 });
 def(B.ANTORCHA, 'Antorcha', ['antorcha'], { solido: false, transp: true, cruz: true, dureza: 0, luz: 14 });
 def(B.COFRE, 'Cofre', ['cofre_arriba', 'cofre_lado', 'cofre_arriba'], { dureza: 2.5, herr: 'hacha' });
-def(B.HIELO, 'Hielo', ['hielo'], { dureza: 0.6, herr: 'pico', transp: true, suelta: 0 });
+def(B.CAMA, 'Cama', ['cama_arriba', 'cama_lado', 'tablones'], { transp: true, alto: 0.5625, dureza: 0.2, herr: 'hacha' });
+for (let n = 1; n <= 7; n++) def(B.AGUA_F + n - 1, 'Agua', ['agua'], { solido: false, transp: true, liquido: true, dureza: -1, suelta: 0, flujo: n });
+def(B.HIELO, 'Hielo', ['hielo'], { dureza: 0.5, herr: 'pico', transp: true, suelta: 0 });
 
 // objetos que no son bloques
 export const OBJ = {
@@ -62,14 +65,15 @@ export const OBJ = {
   pan: { nombre: 'Pan', tex: 'o_pan', comida: 5 }, trigo: { nombre: 'Trigo', tex: 'o_trigo' },
   ojo_vacio: { nombre: 'Llave del Vacío', tex: 'o_llave' }, escama: { nombre: 'Escama del Leviatán', tex: 'o_escama' },
   gel: { nombre: 'Gel neón', tex: 'o_gel' },
+  cubo: { nombre: 'Cubo', tex: 'o_cubo' }, cubo_agua: { nombre: 'Cubo de agua', tex: 'o_cubo_agua' },
   arco: { nombre: 'Arco', tex: 'o_arco', arma: 'arco' }, flecha: { nombre: 'Flecha', tex: 'o_flecha' },
 };
 const MATS = [['madera', 1, 60, 2], ['piedra', 2, 132, 4], ['hierro', 3, 251, 6], ['neonita', 4, 1562, 8]];
 for (const [m, nivel, dur, vel] of MATS) for (const t of ['pico', 'hacha', 'pala', 'espada']) {
-  OBJ[t + '_' + m] = { nombre: { pico: 'Pico', hacha: 'Hacha', pala: 'Pala', espada: 'Espada' }[t] + ' de ' + m, tex: 'h_' + t + '_' + m, herr: t, nivel, dur, vel, dano: t === 'espada' ? 3 + nivel : t === 'hacha' ? 2 + nivel : 1 + nivel / 2 };
+  OBJ[t + '_' + m] = { nombre: { pico: 'Pico', hacha: 'Hacha', pala: 'Pala', espada: 'Espada' }[t] + ' de ' + m, tex: 'h_' + t + '_' + m, herr: t, nivel, dur, vel, dano: t === 'espada' ? 3 + nivel : t === 'hacha' ? [7, 9, 9, 9][nivel - 1] : t === 'pico' ? 1 + nivel : 1.5 + nivel, cd: t === 'espada' ? 0.625 : t === 'hacha' ? [1.25, 1.25, 1.1, 1][nivel - 1] : t === 'pico' ? 0.83 : 1 };
 }
 export const nombreDe = it => typeof it === 'number' ? BLOQ[it].nombre : OBJ[it].nombre;
-export const maxPila = it => (typeof it === 'string' && (OBJ[it].herr || OBJ[it].arma)) ? 1 : 64;
+export const maxPila = it => (typeof it === 'string' && (OBJ[it].herr || OBJ[it].arma)) ? 1 : it === 'cubo_agua' ? 1 : it === 'cubo' ? 16 : 64;
 
 // recetas: [resultado, cantidad, {ingredientes}, sitio (null=mano, 'mesa', 'horno')]
 export const RECETAS = [
@@ -89,6 +93,7 @@ export const RECETAS = [
   [B.ARENISCA, 1, { [B.ARENA]: 4 }, null], ['pan', 1, { trigo: 3 }, 'mesa'],
   [B.ANTORCHA, 4, { carbon: 1, palo: 1 }, null], [B.COFRE, 1, { [B.TABLONES]: 8 }, 'mesa'],
   ['arco', 1, { palo: 3, [B.LANA]: 1 }, 'mesa'], ['flecha', 4, { palo: 1, [B.ROCA]: 1 }, 'mesa'], [B.LANA, 1, { trigo: 4 }, 'mesa'],
+  [B.CAMA, 1, { [B.LANA]: 3, [B.TABLONES]: 3 }, 'mesa'], ['cubo', 1, { lingote_hierro: 3 }, 'mesa'],
   ['ojo_vacio', 1, { neonita: 2, gel: 2, [B.OBSIDIANA]: 1 }, 'mesa'],
   // horno (gasta 1 carbón cada 8)
   [B.CRISTAL, 1, { [B.ARENA]: 1 }, 'horno'], ['lingote_hierro', 1, { [B.HIERRO]: 1 }, 'horno'],
@@ -114,24 +119,31 @@ function conMotas(base, pal, sem, n, tam = 2, brillo = false) {
     }
   });
 }
+// ruido suave que se repite cada 16 px (sin costuras entre bloques)
+function suave(x, y, sem, cel) { const n = 16 / cel; const fx = x / cel, fy = y / cel, x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0; const v = (a, b) => hash3(((a % n) + n) % n, ((b % n) + n) % n, sem, 77); const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty); return (v(x0, y0) * (1 - sx) + v(x0 + 1, y0) * sx) * (1 - sy) + (v(x0, y0 + 1) * (1 - sx) + v(x0 + 1, y0 + 1) * sx) * sy; }
+function pintado(fn) { return lienzo(d => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const c = fn(x, y); if (c) px(d, x, y, c.map(Math.round)); else px(d, x, y, [0, 0, 0], 0); } }); }
+// grietas finas: caminos aleatorios precalculados por semilla
+const grietas = {}; function grieta(x, y, sem) { if (!grietas[sem]) { const m = new Set(); for (let k = 0; k < 3; k++) { let gx = Math.floor(hash3(k, 0, sem, 5) * 16), gy = Math.floor(hash3(k, 1, sem, 5) * 16); for (let i = 0; i < 5; i++) { m.add(gx + ',' + gy); const r = hash3(k, i, sem, 6); gx = (gx + (r < 0.5 ? 1 : 0) + 16) % 16; gy = (gy + (r >= 0.5 ? 1 : r < 0.25 ? -1 : 0) + 16) % 16; } } grietas[sem] = m; } return grietas[sem].has(x + ',' + y); }
+// hojas: racimos con luz arriba-izquierda, sombra en los huecos y agujeros
+function hojas(pal, sem, huecos) { return pintado((x, y) => { const n = suave(x, y, sem, 4), m = suave(x, y, sem + 1, 2), r = hash3(x, y, sem, 1); if (r < huecos && n < 0.55) return null; let i = Math.floor((n * 0.6 + m * 0.4) * pal.length); i = Math.max(0, Math.min(pal.length - 1, i)); let c = hx(pal[i]); if (m > 0.78) c = mezcla(c, hx(pal[pal.length - 1]), 0.5); if (n < 0.3) c = mezcla(c, hx('#0c2a10'), 0.35); return c; }); }
 function generarTexturas() {
-  const piedra = ruidoso(['#7d7d86', '#8a8a93', '#75757e', '#93939b', '#6c6c75'], 1);
+  const piedra = pintado((x, y) => { const n = suave(x, y, 1, 4) * 0.6 + suave(x, y, 2, 8) * 0.4, r = hash3(x, y, 1, 9); let c = mezcla(hx('#6e6e78'), hx('#9a9aa3'), n); if (r > 0.93) c = mezcla(c, hx('#5a5a63'), 0.7); else if (r < 0.05) c = mezcla(c, hx('#b0b0b8'), 0.6); const g = grieta(x, y, 1); return g ? mezcla(c, hx('#4f4f58'), 0.75) : c; });
   TEXS.piedra = piedra;
-  TEXS.tierra = ruidoso(['#8a5a3b', '#7a4e33', '#966647', '#6e452c', '#a0704f'], 2);
-  TEXS.cesped_arriba = ruidoso(['#4fae3a', '#5cbc44', '#47a033', '#66c94c', '#3f9230'], 3);
+  TEXS.tierra = pintado((x, y) => { const n = suave(x, y, 2, 4); let c = mezcla(hx('#6e452c'), hx('#9a6a48'), n); const r = hash3(x, y, 2, 9); if (r > 0.9) c = hx(r > 0.96 ? '#a89a8a' : '#5a3822'); else if (r < 0.08) c = mezcla(c, hx('#b07a55'), 0.5); return c; });
+  TEXS.cesped_arriba = pintado((x, y) => { const n = suave(x, y, 3, 4) * 0.7 + suave(x, y, 4, 8) * 0.3, r = hash3(x, y, 3, 9); let c = mezcla(hx('#3d8f2c'), hx('#6ccc4e'), n); if (r > 0.86) c = mezcla(c, hx('#8be06a'), 0.55); else if (r < 0.12) c = mezcla(c, hx('#2f7522'), 0.6); return c; });
   TEXS.cesped_lado = lienzo(d => { const t = TEXS.tierra.getContext('2d').getImageData(0, 0, 16, 16).data; d.set(t); for (let x = 0; x < 16; x++) { const h = 3 + Math.floor(hash3(x, 0, 4, 1) * 3); for (let y = 0; y < h; y++) px(d, x, y, hx(['#4fae3a', '#5cbc44', '#47a033'][(x + y) % 3])); } });
   TEXS.nieve = ruidoso(['#f4f8ff', '#e8eef9', '#ffffff', '#dfe7f5'], 5);
   TEXS.nieve_lado = lienzo(d => { const t = TEXS.tierra.getContext('2d').getImageData(0, 0, 16, 16).data; d.set(t); for (let x = 0; x < 16; x++) { const h = 3 + Math.floor(hash3(x, 0, 6, 1) * 3); for (let y = 0; y < h; y++) px(d, x, y, hx(['#f4f8ff', '#e8eef9'][(x + y) % 2])); } });
   TEXS.roca = lienzo(d => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const cx = Math.floor((x + (y >> 2 & 1) * 2) / 4), cy = y >> 2; const r = hash3(cx, cy, 8, 1); const borde = ((x + (y >> 2 & 1) * 2) % 4 === 0) || y % 4 === 0; px(d, x, y, hx(borde ? '#55555d' : ['#8d8d96', '#7a7a83', '#9a9aa3', '#6f6f78'][Math.floor(r * 4)])); } });
-  TEXS.arena = ruidoso(['#e3d39a', '#d9c98e', '#ecdca6', '#cfbf84'], 9);
+  TEXS.arena = pintado((x, y) => { const n = suave(x, y, 9, 4) * 0.6 + suave(x, y, 10, 8) * 0.4, r = hash3(x, y, 9, 9); let c = mezcla(hx('#d6c487'), hx('#f0e2ae'), n); if (r > 0.92) c = mezcla(c, hx('#b8a670'), 0.6); else if (r < 0.06) c = hx('#fff6d6'); return c; });
   TEXS.arenisca = lienzo(d => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) px(d, x, y, hx(y % 5 === 0 ? '#c9b47a' : ['#e3d39a', '#d9c98e', '#ddcd94'][Math.floor(hash3(x, y, 31, 1) * 3)])); });
-  TEXS.grava = ruidoso(['#86807c', '#6f6a66', '#9b9591', '#5c5753', '#a8a29e'], 10);
+  TEXS.grava = pintado((x, y) => { const cx = Math.floor((x + (Math.floor(y / 3) % 2) * 2) / 3), cy = Math.floor(y / 3); const r = hash3((cx + 6) % 6, cy % 6, 10, 1), b = (x + (Math.floor(y / 3) % 2) * 2) % 3 === 0 || y % 3 === 0; const c = hx(['#8e8884', '#6f6a66', '#a39d99', '#7b7571', '#5f5a56'][Math.floor(r * 5)]); return b ? mezcla(c, hx('#3e3a37'), 0.5) : (hash3(x, y, 10, 4) > 0.8 ? mezcla(c, hx('#ffffff'), 0.2) : c); });
   TEXS.tronco_lado = lienzo(d => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const v = (x % 4 === 0) ? '#4f3720' : ['#6b4a2b', '#7a5633', '#5f4126'][Math.floor(hash3(x, y >> 1, 11, 1) * 3)]; px(d, x, y, hx(v)); } });
   TEXS.pino_lado = lienzo(d => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const v = (x % 3 === 0) ? '#2b1d12' : ['#3f2a19', '#4a321e', '#36241a'][Math.floor(hash3(x, y >> 1, 33, 1) * 3)]; px(d, x, y, hx(v)); } });
   TEXS.tronco_arriba = lienzo(d => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const r = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5)); px(d, x, y, hx(r > 6.5 ? '#5f4126' : Math.floor(r) % 2 ? '#b08a57' : '#9c7746')); } });
   TEXS.tablones = lienzo(d => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const fila = y >> 2; const junta = y % 4 === 3 || ((x + fila * 5) % 16 === 0); px(d, x, y, hx(junta ? '#7c5a32' : ['#b58b52', '#a98049', '#bf955c'][Math.floor(hash3(x >> 1, y, 12 + fila, 1) * 3)])); } });
-  TEXS.hojas = lienzo(d => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const r = hash3(x, y, 13, 1); if (r < 0.12) px(d, x, y, [0, 0, 0], 0); else px(d, x, y, hx(['#2f8a2a', '#3b9b32', '#277523', '#46a83a'][Math.floor(r * 4)])); } });
-  TEXS.hojas_pino = lienzo(d => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const r = hash3(x, y, 34, 1); if (r < 0.15) px(d, x, y, [0, 0, 0], 0); else px(d, x, y, hx(['#1f5a2e', '#286b37', '#174a25'][Math.floor(r * 3)])); } });
+  TEXS.hojas = hojas(['#22641f', '#2f8a2a', '#3b9b32', '#4fb23e', '#6cc853'], 13, 0.1);
+  TEXS.hojas_pino = hojas(['#123d1d', '#1a4d27', '#215c30', '#2a6e3a', '#378048'], 34, 0.14);
   TEXS.agua = lienzo(d => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) px(d, x, y, mezcla(hx('#1f63c8'), hx('#3b8ef0'), (Math.sin((x + y * 0.6) * 0.9) + 1) / 2 * 0.6 + hash3(x, y, 14, 1) * 0.3), 255); });
   TEXS.cristal = lienzo(d => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const borde = x === 0 || y === 0 || x === 15 || y === 15; const brillo = (x - y === 4 || x - y === 5) && x > 3 && x < 12; px(d, x, y, borde ? hx('#bfefff') : brillo ? [255, 255, 255] : [0, 0, 0], borde || brillo ? 255 : 0); } });
   TEXS.hielo = lienzo(d => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) px(d, x, y, hx(['#9fd3ff', '#b6deff', '#8cc7f5'][Math.floor(hash3(x, y, 35, 1) * 3)]), 255); });
@@ -154,6 +166,8 @@ function generarTexturas() {
   TEXS.piedra_vacio = ruidoso(['#6a5a9a', '#7866ae', '#5c4e88', '#8a78c4', '#53467c'], 24);
   TEXS.nucleo = lienzo(d => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const r = Math.hypot(x - 7.5, y - 7.5); px(d, x, y, r < 3 ? [255, 255, 255] : r < 6 ? hx('#ff2bd6') : hx('#2a0a33')); } });
   TEXS.portal = lienzo(d => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) px(d, x, y, mezcla(hx('#3a0a6a'), hx('#c040ff'), (Math.sin(x * 0.8 + y * 0.5) + 1) / 2), 200); });
+  TEXS.cama_arriba = lienzo(d => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const borde = x === 0 || x === 15 || y === 0 || y === 15; let c = y < 5 ? (y === 4 ? '#c9c9d4' : ['#f4f4fa', '#ffffff', '#e8e8f2'][Math.floor(hash3(x, y, 41, 1) * 3)]) : (y === 5 ? '#8a1830' : ['#d62a4a', '#c42242', '#e0365a'][Math.floor(hash3(x, y, 42, 1) * 3)]); if (y > 5 && (x + y) % 6 === 0) c = '#ff5a7a'; px(d, x, y, hx(borde ? '#6b4a2b' : c)); } });
+  TEXS.cama_lado = lienzo(d => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { let c; if (y < 7) { d[(y * 16 + x) * 4 + 3] = 0; continue; } if (y < 11) c = y === 7 ? '#e0365a' : ['#d62a4a', '#c42242'][(x + y) & 1]; else if (y < 13) c = ['#7a5633', '#6b4a2b'][(x >> 2) & 1]; else c = (x < 3 || x > 12) ? '#4f3720' : null; if (!c) { d[(y * 16 + x) * 4 + 3] = 0; continue; } px(d, x, y, hx(c)); } });
   TEXS.lana = ruidoso(['#ececec', '#e0e0e0', '#f6f6f6', '#d8d8d8'], 25);
   TEXS.calabaza_lado = lienzo(d => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) px(d, x, y, hx(x % 4 === 0 ? '#c46a10' : '#e88a1a')); });
   TEXS.calabaza_arriba = lienzo(d => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) px(d, x, y, hx(Math.abs(x - 7.5) < 1.5 && Math.abs(y - 7.5) < 1.5 ? '#4f7a1a' : '#d97c14')); });
@@ -172,6 +186,8 @@ function generarTexturas() {
   TEXS.o_carbon = gema('#26262b', '#3a3a42'); TEXS.o_neonita = gema('#ff2bd6', '#20e3ff'); TEXS.o_gel = gema('#39ff88', '#a6ffc8');
   TEXS.o_escama = gema('#7b3bd6', '#ff2bd6'); TEXS.o_llave = gema('#9b59ff', '#39ff88');
   const lingote = c => icono(p => { for (let y = 6; y < 11; y++) for (let x = 3 + (10 - y) * 0; x < 13; x++) p(x, y, y === 6 ? '#ffffff' : c); });
+  const cubo = agua => icono(p => { for (let y = 5; y < 14; y++) { const a = 3 + Math.floor((y - 5) / 4), b = 12 - Math.floor((y - 5) / 4); for (let x = a; x <= b; x++) p(x, y, y === 5 ? (agua && x > a && x < b ? '#3b8ef0' : '#e6e6ee') : (x === a || x === b || y === 13) ? '#8a8a94' : agua && y < 8 ? '#2f7ae0' : '#c0c0c8'); } for (let x = 4; x < 12; x++) p(x, 3 + (Math.abs(x - 7.5) < 2 ? 0 : 1), '#8a8a94'); });
+  TEXS.o_cubo = cubo(false); TEXS.o_cubo_agua = cubo(true);
   TEXS.o_hierro = lingote('#d0d0d8'); TEXS.o_oro = lingote('#ffd84a');
   TEXS.o_manzana = icono(p => { for (let y = 5; y < 13; y++) for (let x = 4; x < 12; x++) if (Math.hypot(x - 7.5, y - 8.5) < 4) p(x, y, x < 6 && y < 8 ? '#ff8a8a' : '#d4202a'); p(8, 4, '#5a3d1f'); p(9, 3, '#3b9b32'); });
   TEXS.o_carne = icono(p => { for (let y = 5; y < 12; y++) for (let x = 3; x < 13; x++) if (Math.hypot((x - 8) / 1.4, y - 8.5) < 3.4) p(x, y, '#e87a8a'); p(5, 8, '#ffffff'); });
@@ -200,5 +216,6 @@ export function crearAtlas() {
   nombres.forEach((n, i) => { const x = (i % TILES) * 16, y = Math.floor(i / TILES) * 16; g.drawImage(TEXS[n], x, y); UV[n] = [x / c.width, y / c.height, 16 / c.width, 16 / c.height]; });
   ATLAS = c; return c;
 }
+export const texLienzo = n => TEXS[n] || TEXS.piedra;
 export const icono = it => { const t = typeof it === 'number' ? (BLOQ[it].tex ? BLOQ[it].tex[1] || BLOQ[it].tex[0] : null) : OBJ[it].tex; return t && TEXS[t] ? TEXS[t].toDataURL() : ''; };
 export const texCara = (id, cara) => { const t = BLOQ[id].tex; return cara === 0 ? t[0] : cara === 1 ? (t[2] || t[0]) : (t[1] || t[0]); }; // 0 arriba 1 abajo 2 lados

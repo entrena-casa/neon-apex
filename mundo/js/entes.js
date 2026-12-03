@@ -3,11 +3,51 @@ import { THREE, escena } from './motor.js';
 import { B, BLOQ, OBJ, icono } from './bloques.js';
 import { S } from './sonido.js';
 import { PILARES } from './gen.js';
+import * as RED from './red.js';
 
 let J = null; // contexto del juego: { solido(x,y,z), get(x,y,z), set(x,y,z,id), jug, dano(n, desde), dar(it, n), modo, dif }
 export const entes = [];
 export function iniciarEntes(ctx) { J = ctx; }
-export function limpiarEntes() { for (const e of entes) escena.remove(e.obj); entes.length = 0; jefe = null; }
+export function limpiarEntes() { for (const e of entes) escena.remove(e.obj); entes.length = 0; jefe = null; remotos.clear(); }
+
+// ---------- multijugador: cada jugador es dueño de los mobs que aparecen a su alrededor ----------
+// El dueño los mueve (IA) y manda su estado ~10 veces/s; los demás los pintan con e.remoto = true.
+const remotos = new Map(); let contMob = 0;
+const idDe = e => e.nid || (e.nid = (RED.miID() || 'yo') + '.' + (++contMob).toString(36));
+function quitarEnte(i) {
+  const e = entes[i]; escena.remove(e.obj); entes.splice(i, 1);
+  if (e.clase !== 'mob') return;
+  if (e.remoto) remotos.delete(e.nid); else if (e.nid && RED.conectado()) RED.mobFuera(e.nid);
+}
+// el jugador (local o remoto) más cercano en horizontal: { pos, id (null = yo), d }
+function blanco(e) {
+  const jp = J.jug.pos; let b = { pos: jp, id: null, d: J.jug.muerto ? Infinity : Math.hypot(jp.x - e.pos.x, jp.z - e.pos.z) };
+  for (const o of RED.otrosJugadores()) { const d = Math.hypot(o.pos.x - e.pos.x, o.pos.z - e.pos.z); if (d < b.d) b = { pos: o.pos, id: o.id, d }; }
+  return b;
+}
+const r2 = n => Math.round(n * 100) / 100;
+RED.ganchos.estadoMobs = () => {
+  const ps = [J.jug.pos, ...RED.otrosJugadores().map(o => o.pos)], l = [];
+  for (const e of entes) if (e.clase === 'mob' && !e.remoto && !e.muerto && ps.some(p => Math.abs(p.x - e.pos.x) < 64 && Math.abs(p.z - e.pos.z) < 64))
+    l.push([idDe(e), e.tipo, r2(e.pos.x), r2(e.pos.y), r2(e.pos.z), r2(e.obj.rotation.y), Math.round(e.vida * 10) / 10, r2(e.obj.scale.x)]);
+  return l;
+};
+RED.ganchos.mobs = l => {
+  const ahora = performance.now();
+  for (const [id, tipo, x, y, z, ry, vida, esc] of l) {
+    if (!TIPOS[tipo]) continue;
+    let e = remotos.get(id);
+    if (!e) { e = crearMob(tipo, x, y, z); e.remoto = true; e.nid = id; e.objetivo = new THREE.Vector3(x, y, z); e.obj.rotation.y = ry; remotos.set(id, e); }
+    e.objetivo.set(x, y, z); e.rotObj = ry; e.vida = vida; e.visto = ahora; e.obj.scale.setScalar(esc || 1);
+  }
+};
+RED.ganchos.mobFuera = id => { const e = remotos.get(id); if (e) { const i = entes.indexOf(e); if (i >= 0) { escena.remove(e.obj); entes.splice(i, 1); } remotos.delete(id); } };
+RED.ganchos.pegaMob = (id, n, desde) => { const e = entes.find(m => m.clase === 'mob' && !m.remoto && !m.muerto && m.nid === id); if (e) herirMob(e, n, desde.x, desde.z); };
+RED.ganchos.boom = (x, y, z) => { S.boom(); chispas(x, y, z, 0xffd84a, 24, 9); chispas(x, y, z, 0xff2bd6, 16, 7); };
+function destello(e) {
+  e.obj.traverse(m => { if (m.material && m.material.color && !m.material.rojo) { m.userData.c = m.material; m.material = mat(0xff4040); } });
+  setTimeout(() => e.obj.traverse(m => { if (m.userData.c) { m.material = m.userData.c; delete m.userData.c; } }), 180);
+}
 
 // ---------- física de caja (como el jugador) ----------
 export function mover(e, dt) {
@@ -112,7 +152,8 @@ export function chispas(x, y, z, color, n = 10, fuerza = 3) {
 }
 
 // ---------- explosiones ----------
-export function explotar(x, y, z, radio, romper) {
+export function explotar(x, y, z, radio, romper, red) {
+  if (red) { RED.enviarBoom(x, y, z); for (const o of RED.otrosJugadores()) { const d = Math.hypot(o.pos.x - x, o.pos.y + 0.9 - y, o.pos.z - z); if (d < radio * 2) RED.pegarA(o.id, Math.round((1 - d / (radio * 2)) * 14 * (J.dif === 3 ? 1.4 : J.dif === 1 ? 0.6 : 1)), { x, z }); } }
   S.boom(); chispas(x, y, z, 0xffd84a, 24, 9); chispas(x, y, z, 0xff2bd6, 16, 7);
   if (romper && J.modo !== 'creativo') {
     for (let dx = -radio; dx <= radio; dx++) for (let dy = -radio; dy <= radio; dy++) for (let dz = -radio; dz <= radio; dz++) {
@@ -129,10 +170,10 @@ export function explotar(x, y, z, radio, romper) {
 
 export function herirMob(e, n, dx, dz) {
   if (e.golpeado > 0.35 && n < 100) return false;
+  if (e.remoto) { e.golpeado = 0.5; S.pega(); destello(e); RED.pegarMob(e.nid, n, { x: dx, z: dz }); return true; } // lo aplica su dueño
   e.vida -= n; e.golpeado = 0.5; S.pega();
   const k = new THREE.Vector3(e.pos.x - dx, 0, e.pos.z - dz).normalize().multiplyScalar(6); e.vel.x = k.x; e.vel.z = k.z; e.vel.y = 4;
-  e.obj.traverse(m => { if (m.material && m.material.color && !m.material.rojo) { m.userData.c = m.material; m.material = mat(0xff4040); } });
-  setTimeout(() => e.obj.traverse(m => { if (m.userData.c) { m.material = m.userData.c; delete m.userData.c; } }), 180);
+  destello(e);
   if (e.t.pasivo) { e.huye = 4; }
   if (e.vida <= 0) morirMob(e);
   return true;
@@ -178,21 +219,34 @@ export function actualizarEntes(dt, dia) {
       continue;
     }
     if (e.clase !== 'mob') continue;
-    if (e.muerto) { escena.remove(e.obj); entes.splice(i, 1); continue; }
+    if (e.muerto) { quitarEnte(i); continue; }
+    if (e.remoto) { // mob de otro jugador: solo se pinta, sin IA
+      if (performance.now() - e.visto > 2000) { quitarEnte(i); continue; }
+      e.golpeado = Math.max(0, e.golpeado - dt);
+      const antes = e.pos.clone(); e.pos.lerp(e.objetivo, Math.min(1, dt * 10)); e.obj.position.copy(e.pos);
+      const dr = ((e.rotObj - e.obj.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI; e.obj.rotation.y += dr * Math.min(1, dt * 10);
+      const vr = Math.hypot(e.pos.x - antes.x, e.pos.z - antes.z) / Math.max(dt, 1e-3); e.fase += vr * dt * 4;
+      if (e.obj.patas) e.obj.patas.forEach((p, j) => p.rotation.x = Math.sin(e.fase + (j % 2 ? Math.PI : 0) + (j > 1 ? Math.PI : 0)) * Math.min(0.8, vr * 0.4));
+      if (Math.random() < dt * 0.05 && Math.hypot(jp.x - e.pos.x, jp.z - e.pos.z) < 16) S.mob(e.tipo);
+      continue;
+    }
     const t = e.t; e.golpeado = Math.max(0, e.golpeado - dt); e.cd = Math.max(0, e.cd - dt);
-    const dx = jp.x - e.pos.x, dz = jp.z - e.pos.z, dist = Math.hypot(dx, dz), dy = jp.y - e.pos.y;
-    if (dist > 90 || e.pos.y < -10) { escena.remove(e.obj); entes.splice(i, 1); continue; }
+    // desaparece si se aleja de MÍ (su dueño): fuera de mis chunks no hay suelo
+    if (Math.hypot(jp.x - e.pos.x, jp.z - e.pos.z) > 90 || e.pos.y < -10) { quitarEnte(i); continue; }
+    // persigue / huye del jugador más cercano, sea yo o uno remoto
+    const bl = blanco(e), bp = bl.pos, dx = bp.x - e.pos.x, dz = bp.z - e.pos.z, dist = bl.d, dy = bp.y - e.pos.y;
+    const pegar = n => bl.id ? RED.pegarA(bl.id, n, e.pos) : J.dano(n, e.pos);
     let quiero = 0, ang = e.rumbo;
-    const persigue = !t.pasivo && !J.jug.muerto && dist < 20 && J.modo !== 'creativo' && Math.abs(dy) < 10;
+    const persigue = !t.pasivo && dist < 20 && J.modo !== 'creativo' && Math.abs(dy) < 10;
     if (persigue) {
       ang = Math.atan2(dx, dz); quiero = 1;
-      if (t.arquero) { if (dist < 7) quiero = -0.7; else if (dist < 14) quiero = 0; if (dist < 16 && e.cd <= 0) { e.cd = J.dif === 3 ? 1.2 : 2; disparar(new THREE.Vector3(e.pos.x, e.pos.y + 1.5, e.pos.z), new THREE.Vector3(dx, dy + 0.8 + dist * 0.08, dz), 22, 'mob'); } }
+      if (t.arquero) { if (dist < 7) quiero = -0.7; else if (dist < 14) quiero = 0; if (dist < 16 && e.cd <= 0) { e.cd = J.dif === 3 ? 1.2 : 2; const fo = new THREE.Vector3(e.pos.x, e.pos.y + 1.5, e.pos.z), fv = new THREE.Vector3(dx, dy + 0.8 + dist * 0.08, dz); disparar(fo, fv, 22, 'mob'); RED.conectado() && RED.enviarFlecha(fo, fv, 22); } }
       if (t.explota) {
         if (dist < 2.6) { if (e.mecha < 0) { e.mecha = 1.5; S.mecha(); } quiero = 0; }
         else if (e.mecha >= 0 && dist > 5) e.mecha = -1;
-        if (e.mecha >= 0) { e.mecha -= dt; const s = 1 + (1.5 - e.mecha) * 0.15; e.obj.scale.set(s, s, s); if (e.mecha <= 0) { e.muerto = true; explotar(e.pos.x, e.pos.y + 0.8, e.pos.z, J.dif === 3 ? 4 : 3, true); continue; } }
+        if (e.mecha >= 0) { e.mecha -= dt; const s = 1 + (1.5 - e.mecha) * 0.15; e.obj.scale.set(s, s, s); if (e.mecha <= 0) { e.muerto = true; explotar(e.pos.x, e.pos.y + 0.8, e.pos.z, J.dif === 3 ? 4 : 3, true, true); continue; } }
       }
-      if (t.ataque && dist < 1.3 && Math.abs(dy) < 1.8 && e.cd <= 0) { e.cd = 1; J.dano(t.ataque * (J.dif === 3 ? 1.5 : J.dif === 1 ? 0.5 : 1), e.pos); }
+      if (t.ataque && dist < 1.3 && Math.abs(dy) < 1.8 && e.cd <= 0) { e.cd = 1; pegar(t.ataque * (J.dif === 3 ? 1.5 : J.dif === 1 ? 0.5 : 1)); }
     } else {
       e.pensar -= dt;
       if (e.huye > 0) { e.huye -= dt; ang = Math.atan2(-dx, -dz) + Math.sin(e.huye * 3) * 0.6; quiero = 1.8; }

@@ -8,8 +8,9 @@ let cambios = new Map();      // "cx,cz" → Map(i → id)   (lo editado por los
 const k = (cx, cz) => cx + ',' + cz;
 const cola = []; const pendMalla = new Set();
 
+const ALTO = new Float32Array(256).fill(1);
 const TR = new Uint8Array(256), OP = new Uint8Array(256), LUZ = new Uint8Array(256), CRUZ = new Uint8Array(256), LIQ = new Uint8Array(256);
-for (const b of BLOQ) if (b) { TR[b.id] = b.transp ? 1 : 0; OP[b.id] = b.id && !b.transp ? 1 : 0; LUZ[b.id] = b.luz | 0; CRUZ[b.id] = b.cruz ? 1 : 0; LIQ[b.id] = b.liquido ? 1 : 0; }
+for (const b of BLOQ) if (b) { TR[b.id] = b.transp ? 1 : 0; OP[b.id] = b.id && !b.transp ? 1 : 0; LUZ[b.id] = b.luz | 0; CRUZ[b.id] = b.cruz ? 1 : 0; LIQ[b.id] = b.liquido ? 1 : 0; ALTO[b.id] = b.liquido ? (b.flujo ? 0.1 + b.flujo * 0.1 : 0.875) : (b.alto || 1); }
 OP[0] = 0; TR[0] = 1;
 
 function datos(cx, cz) {
@@ -92,13 +93,13 @@ function mallar(cx, cz) {
     const b = BLOQ[id]; if (!b || !b.tex) continue;
     if (CRUZ[id]) { cruz(op, x + ox, y, z + oz, b.tex[0], sol[i], lam[i]); continue; }
     const liq = LIQ[id], buf = liq ? ag : op;
-    const bajo = liq && reg[i + WW] !== id ? 0.875 : 1;
+    const bajo = liq ? (LIQ[reg[i + WW]] ? 1 : ALTO[id]) : ALTO[id];
     for (let f = 0; f < 6; f++) {
       const [nrm, esq, u, v, sombra, cara] = CARAS[f];
       const nx = x + nrm[0], ny = y + nrm[1], nz = z + nrm[2];
       let vec = 0;
       if (ny >= 0 && ny < H) vec = reg[pid(nx, ny, nz)]; else if (ny < 0) vec = B.LECHO;
-      if (OP[vec]) continue;
+      if (OP[vec] && !(bajo < 1 && f === 0)) continue;
       if (vec === id && (TR[id])) continue;
       if (liq && vec && !CRUZ[vec] && f !== 0) continue;
       if (liq && f === 0 && vec && LIQ[vec]) continue;

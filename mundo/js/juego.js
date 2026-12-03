@@ -1,6 +1,6 @@
 // NEON MUNDO — juego principal
 import { U, THREE, escena, camara, render, iniciarMotor, ponerMalla, quitarMalla, quitarTodas, hayMalla, cieloHora, marco, grietas, ponerGrieta } from './motor.js';
-import { B, BLOQ, OBJ, RECETAS, nombreDe, maxPila, icono, UV } from './bloques.js';
+import { B, BLOQ, OBJ, RECETAS, nombreDe, maxPila, icono, UV, texLienzo } from './bloques.js';
 import { CS, H, MAR, PILARES, semilla as semillaGen, columna } from './gen.js';
 import * as A from './almacen.js';
 import { S, activarAudio, matDe } from './sonido.js';
@@ -21,7 +21,7 @@ const datos = new Map(); const pedidos = new Set();
 let cambios = new Map(); const sucios = new Set();
 const k = (cx, cz) => cx + ',' + cz;
 
-const jug = { pos: new THREE.Vector3(), vel: new THREE.Vector3(), yaw: 0, pitch: 0, ancho: 0.6, alto: 1.8, vida: 20, hambre: 20, sat: 5, gasto: 0, aire: 10,
+const jug = { pos: new THREE.Vector3(), vel: new THREE.Vector3(), yaw: 0, pitch: 0, ancho: 0.6, alto: 1.8, vida: 20, hambre: 20, sat: 5, gasto: 0, aire: 15,
   suelo: false, enAgua: false, volando: false, caida: 0, muerto: false, agachado: false, corriendo: false, inv: new Array(36).fill(null), sel: 0, invul: 0, xp: 0 };
 
 // ================= mundo =================
@@ -37,9 +37,41 @@ function set(x, y, z, id, remoto) {
   d[i] = id; worker.postMessage({ t: 'set', x, y, z, id, antes });
   if (!cambios.has(key)) cambios.set(key, new Map()); cambios.get(key).set(i, id); sucios.add(key);
   if (!remoto) RED.enviarBloque(DIM, x, y, z, id);
+  avisarAgua(x, y, z);
 }
-function superficie(x, z) { for (let y = H - 2; y > 0; y--) { const id = get(x, y, z); if (id === -1) return -1; if (id && BLOQ[id].solido) return BLOQ[id].liquido ? -1 : y + 1; if (id === B.AGUA) return -1; } return -1; }
-function cueva(x, z, cerca) { for (let y = Math.floor(cerca) + 8; y > Math.max(2, cerca - 12); y--) if (!get(x, y, z) && !get(x, y + 1, z) && solido(x, y - 1, z) && get(x, y - 1, z) !== B.AGUA && !cieloAbierto(x + 0.5, y + 2, z + 0.5)) return y; return -1; }
+// ================= agua que fluye =================
+// fuente = B.AGUA (nivel 8); corriente = B.AGUA_F..+6 (nivel 1..7). Cada vecino baja un nivel; cae hacia abajo con nivel 7.
+const nivelAgua = id => id === B.AGUA ? 8 : (id >= B.AGUA_F && id < B.AGUA_F + 7) ? id - B.AGUA_F + 1 : 0;
+const esLiq = id => id > 0 && !!BLOQ[id]?.liquido;
+const fluible = id => id === 0 || (id > 0 && BLOQ[id].cruz && !BLOQ[id].solido);
+const H4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+const colaAgua = new Set(); let relojAgua = 0;
+function avisarAgua(x, y, z) { colaAgua.add(x + ',' + y + ',' + z); colaAgua.add(x + ',' + (y + 1) + ',' + z); colaAgua.add(x + ',' + (y - 1) + ',' + z); for (const [a, c] of H4) colaAgua.add((x + a) + ',' + y + ',' + (z + c)); }
+function ponerAgua(x, y, z, nv) { const id = get(x, y, z); if (id === -1) return; if (id > 0 && BLOQ[id].cruz && modo !== 'creativo') { const sl = BLOQ[id].suelta; if (sl && typeof sl !== 'number' || sl > 0) E.soltar(sl, 1, x + 0.5, y + 0.5, z + 0.5); } set(x, y, z, nv >= 8 ? B.AGUA : nv <= 0 ? 0 : B.AGUA_F + nv - 1, true); }
+function aguaEn(x, y, z) {
+  const id = get(x, y, z); if (id === -1) return; let lv = nivelAgua(id);
+  if (lv > 0 && lv < 8) { // corriente: ¿qué la alimenta?
+    let quiero = nivelAgua(get(x, y + 1, z)) > 0 ? 7 : 0, fuentes = 0;
+    for (const [a, c] of H4) { const v = nivelAgua(get(x + a, y, z + c)); if (v === 8) fuentes++; if (v > 1) { const deb = get(x + a, y - 1, z + c); if (deb !== -1 && !fluible(deb) && !(esLiq(deb) && deb !== B.AGUA)) quiero = Math.max(quiero, v - 1); } }
+    const debajo = get(x, y - 1, z);
+    if (fuentes >= 2 && (!fluible(debajo) && !esLiq(debajo) || debajo === B.AGUA)) quiero = 8; // dos fuentes al lado = fuente nueva
+    if (quiero !== lv) { ponerAgua(x, y, z, quiero); lv = quiero; if (lv <= 0) return; }
+  }
+  if (lv <= 0) return;
+  const debajo = get(x, y - 1, z); if (debajo === -1) return;
+  if (fluible(debajo)) { if (y > 0) ponerAgua(x, y - 1, z, 7); return; }
+  if (esLiq(debajo) && debajo !== B.AGUA && nivelAgua(debajo) < 7) { ponerAgua(x, y - 1, z, 7); return; }
+  if (esLiq(debajo) && lv < 8) return;
+  const nl = lv - 1; if (nl <= 0) return;
+  for (const [a, c] of H4) { const v = get(x + a, y, z + c); if (v === -1) continue; if (fluible(v)) ponerAgua(x + a, y, z + c, nl); else { const nv = nivelAgua(v); if (nv > 0 && nv < nl) ponerAgua(x + a, y, z + c, nl); } }
+}
+function pasoAgua(dt) {
+  relojAgua -= dt; if (relojAgua > 0 || !colaAgua.size) return; relojAgua = 0.3;
+  const lista = [...colaAgua]; colaAgua.clear(); let n = 0;
+  for (const key of lista) { if (++n > 500) { colaAgua.add(key); continue; } const [x, y, z] = key.split(',').map(Number); aguaEn(x, y, z); }
+}
+function superficie(x, z) { for (let y = H - 2; y > 0; y--) { const id = get(x, y, z); if (id === -1) return -1; if (id && BLOQ[id].solido) return y + 1; if (id && BLOQ[id].liquido) return -1; } return -1; }
+function cueva(x, z, cerca) { for (let y = Math.floor(cerca) + 8; y > Math.max(2, cerca - 12); y--) if (!get(x, y, z) && !get(x, y + 1, z) && solido(x, y - 1, z) && !esLiq(get(x, y - 1, z)) && !cieloAbierto(x + 0.5, y + 2, z + 0.5)) return y; return -1; }
 function cieloAbierto(x, y, z) { const bx = Math.floor(x), bz = Math.floor(z); for (let yy = Math.floor(y); yy < H; yy++) { const id = get(bx, yy, bz); if (id > 0 && !BLOQ[id].transp) return false; } return true; }
 
 function iniciarWorker(cambiosDim) {
@@ -96,16 +128,32 @@ function pintarBarra() {
   let h = ''; for (let i = 0; i < 9; i++) h += htmlRanura(jug.inv[i], i, i === jug.sel); $('barra').innerHTML = h;
   const s = enMano(); $('nombreObj').textContent = s ? nombreDe(s.it) : ''; $('nombreObj').style.opacity = 1; nombreT = 2;
 }
+// iconos pixel propios (9x8): corazón, comida y burbuja; dibujados aquí, sin imágenes de fuera
+const PIX = (filas, pal) => { const c = document.createElement('canvas'); c.width = 9; c.height = 9; const g = c.getContext('2d'); filas.forEach((f, y) => [...f].forEach((ch, x) => { if (pal[ch]) { g.fillStyle = pal[ch]; g.fillRect(x, y, 1, 1); } })); return '<img src="' + c.toDataURL() + '">'; };
+const FCOR = ['.XX...XX.', 'XrrX.XrrX', 'XrwrXrrrX', 'XrrrrrrrX', '.XrrrrrX.', '..XrrrX..', '...XrX...', '....X....'];
+const FCOM = ['......XX.', '.....XbbX', '....XbbX.', '..XXmmX..', '.XmmmmX..', 'XmwmmX...', 'XmmmX....', '.XXX.....'];
+const mitad = (f, a, b) => f.map(r => [...r].map((ch, x) => ch === a && x > 4 ? b : ch).join(''));
+const ICO = {
+  cor: PIX(FCOR, { X: '#1a0000', r: '#e01c1c', w: '#ffb0b0' }), corM: PIX(mitad(FCOR, 'r', 'd').map(r => r.replace(/w/g, 'w')), { X: '#1a0000', r: '#e01c1c', w: '#ffb0b0', d: '#3a1010' }),
+  corV: PIX(FCOR.map(r => r.replace(/[rw]/g, 'd')), { X: '#111', d: '#3a1010' }),
+  hard: PIX(FCOR, { X: '#1a001a', r: '#9b2bd6', w: '#e6b0ff' }), hardM: PIX(mitad(FCOR, 'r', 'd'), { X: '#1a001a', r: '#9b2bd6', w: '#e6b0ff', d: '#2a1035' }),
+  com: PIX(FCOM, { X: '#2a1400', b: '#f2ead8', m: '#b8642a', w: '#e8a060' }), comM: PIX(FCOM.map(r => [...r].map((ch, x) => (ch === 'm' || ch === 'w') && x < 3 ? 'd' : ch).join('')), { X: '#2a1400', b: '#f2ead8', m: '#b8642a', w: '#e8a060', d: '#3a2612' }),
+  comV: PIX(FCOM.map(r => r.replace(/[mwb]/g, 'd')), { X: '#111', d: '#3a2612' }),
+  bur: PIX(['..XXX....', '.XwbbX...', 'XwbbbbX..', 'XbbbbbX..', 'XbbbbbX..', '.XbbbX...', '..XXX....'], { X: '#0a2a6a', b: '#3b8ef0', w: '#d8f0ff' }),
+};
+let vidaPrev = '';
 function pintarVida() {
   const sup = modo !== 'creativo';
-  $('barras').style.visibility = sup ? 'visible' : 'hidden';
+  $('barras').style.visibility = sup ? 'visible' : 'hidden'; $('xp').style.visibility = sup ? 'visible' : 'hidden';
   if (!sup) return;
-  const v = Math.max(0, Math.ceil(jug.vida)), c = Math.max(0, Math.ceil(jug.hambre)); let a = '', b = '';
-  const lleno = modo === 'hardcore' ? '💜' : '❤️';
-  for (let i = 0; i < 10; i++) a += v >= (i + 1) * 2 ? lleno : v === i * 2 + 1 ? '💔' : '🖤';
-  for (let i = 9; i >= 0; i--) b += c >= (i + 1) * 2 ? '🍗' : c === i * 2 + 1 ? '🦴' : '▫️';
-  $('corazones').textContent = a; $('comida').textContent = b;
-  $('burbujas').textContent = jug.aire < 10 ? '🫧'.repeat(Math.max(0, Math.ceil(jug.aire))) : '';
+  const v = Math.max(0, Math.ceil(jug.vida)), c = Math.max(0, Math.ceil(jug.hambre)), ai = jug.aire < 15 ? Math.max(0, Math.ceil(jug.aire / 1.5)) : -1, xp = jug.xp || 0;
+  const clave = v + '|' + c + '|' + ai + '|' + xp + '|' + modo; if (clave === vidaPrev) return; vidaPrev = clave;
+  const hc = modo === 'hardcore'; let a = '', b = '';
+  for (let i = 0; i < 10; i++) a += v >= (i + 1) * 2 ? (hc ? ICO.hard : ICO.cor) : v === i * 2 + 1 ? (hc ? ICO.hardM : ICO.corM) : ICO.corV;
+  for (let i = 9; i >= 0; i--) b += c >= (i + 1) * 2 ? ICO.com : c === i * 2 + 1 ? ICO.comM : ICO.comV;
+  $('corazones').innerHTML = a; $('comida').innerHTML = b;
+  $('burbujas').innerHTML = ai >= 0 ? ICO.bur.repeat(ai) : '';
+  const nivel = Math.floor(xp / 7); $('xp').querySelector('b').style.width = (xp % 7) / 7 * 100 + '%'; $('xp').querySelector('span').textContent = nivel > 0 ? nivel : '';
 }
 function aviso(t) { const d = document.createElement('div'); d.textContent = t; $('avisos').appendChild(d); setTimeout(() => d.remove(), 3300); while ($('avisos').children.length > 4) $('avisos').firstChild.remove(); }
 $('barra').addEventListener('pointerdown', e => { const r = e.target.closest('.ranura'); if (r) { jug.sel = +r.dataset.i; pintarBarra(); e.stopPropagation(); } });
@@ -126,7 +174,7 @@ function morir() {
   if (modo === 'hardcore' && !invitado) { A.borrarMundo(mundo.id); mundo.borrado = true; }
 }
 $('reaparecer').onclick = async () => {
-  $('muerte').classList.add('oculto'); jug.muerto = false; jug.vida = 20; jug.hambre = 20; jug.sat = 5; jug.aire = 10; jug.caida = 0; jug.vel.set(0, 0, 0);
+  $('muerte').classList.add('oculto'); jug.muerto = false; jug.vida = 20; jug.hambre = 20; jug.sat = 5; jug.aire = 15; jug.caida = 0; jug.vel.set(0, 0, 0);
   if (DIM !== 0) await cambiarDim(0); else ponerEnSpawn();
   pintarVida(); capturar();
 };
@@ -137,15 +185,16 @@ const eje = { x: 0, z: 0 }, teclas = new Set();
 let saltar = false, agachar = false;
 function choca(x, y, z) {
   const hw = jug.ancho / 2, alto = jug.agachado ? 1.5 : jug.alto;
-  for (let bx = Math.floor(x - hw); bx <= Math.floor(x + hw - 1e-4); bx++) for (let by = Math.floor(y); by <= Math.floor(y + alto - 1e-4); by++) for (let bz = Math.floor(z - hw); bz <= Math.floor(z + hw - 1e-4); bz++) if (solido(bx, by, bz)) return true;
+  for (let bx = Math.floor(x - hw); bx <= Math.floor(x + hw - 1e-4); bx++) for (let by = Math.floor(y); by <= Math.floor(y + alto - 1e-4); by++) for (let bz = Math.floor(z - hw); bz <= Math.floor(z + hw - 1e-4); bz++) if (solido(bx, by, bz)) { const id = get(bx, by, bz), al = id > 0 ? BLOQ[id].alto || 1 : 1; if (by + al > y + 1e-4) { topeChoque = by + al; return true; } }
   return false;
 }
+let topeChoque = 0;
 let relojPaso = 0, relojCactus = 0;
 function fisica(dt) {
   const creativo = modo === 'creativo';
   const cab = get(Math.floor(jug.pos.x), Math.floor(jug.pos.y + 1.6), Math.floor(jug.pos.z));
   const pies = get(Math.floor(jug.pos.x), Math.floor(jug.pos.y + 0.3), Math.floor(jug.pos.z));
-  jug.enAgua = pies === B.AGUA || cab === B.AGUA; jug.bajoAgua = cab === B.AGUA;
+  jug.enAgua = esLiq(pies) || esLiq(cab); jug.bajoAgua = esLiq(cab);
   jug.agachado = agachar && !jug.volando;
   const sy = Math.sin(jug.yaw), cy = Math.cos(jug.yaw);
   let ix = eje.x, iz = eje.z; const l = Math.hypot(ix, iz); if (l > 1) { ix /= l; iz /= l; }
@@ -163,7 +212,7 @@ function fisica(dt) {
   jug.suelo = false;
   for (let s = 0; s < pasos; s++) {
     let ny = p.y + v.y * h;
-    if (choca(p.x, ny, p.z)) { if (v.y < 0) { jug.suelo = true; const yy = Math.floor(ny) + 1; ny = choca(p.x, yy, p.z) ? p.y : yy; } else ny = p.y; v.y = 0; }
+    if (choca(p.x, ny, p.z)) { if (v.y < 0) { jug.suelo = true; const yy = topeChoque; ny = yy > p.y + 0.01 || choca(p.x, yy, p.z) ? p.y : yy; } else ny = p.y; v.y = 0; }
     p.y = ny;
     let nx = p.x + v.x * h; if (choca(nx, p.y, p.z)) { nx = p.x; v.x = 0; } else if (jug.agachado && estabaSuelo && !choca(nx, p.y - 0.6, p.z)) { nx = p.x; v.x = 0; } p.x = nx;
     let nz = p.z + v.z * h; if (choca(p.x, p.y, nz)) { nz = p.z; v.z = 0; } else if (jug.agachado && estabaSuelo && !choca(p.x, p.y - 0.6, nz)) { nz = p.z; v.z = 0; } p.z = nz;
@@ -188,7 +237,7 @@ let portalCD = false;
 let relojHambre = 0;
 function metabolismo(dt) {
   if (modo === 'creativo' || jug.muerto) return;
-  if (jug.bajoAgua) { jug.aire -= dt; if (jug.aire < 0) { jug.aire = 0.999; dano(2); } } else jug.aire = Math.min(10, jug.aire + dt * 4);
+  if (jug.bajoAgua) { jug.aire -= dt; if (jug.aire < 0) { jug.aire = 0.999; dano(2); } } else jug.aire = Math.min(15, jug.aire + dt * 4);
   if (modo === 'pacifico') { relojHambre += dt; if (relojHambre > 1.5) { relojHambre = 0; if (jug.vida < 20) { jug.vida++; } if (jug.hambre < 20) jug.hambre++; } pintarVida(); return; }
   jug.gasto += dt * 0.012;
   if (jug.gasto >= 1) { jug.gasto -= 1; if (jug.sat > 0) jug.sat = Math.max(0, jug.sat - 1); else jug.hambre = Math.max(0, jug.hambre - 1); }
@@ -201,7 +250,7 @@ function metabolismo(dt) {
 }
 
 // ================= apuntar (rayo DDA) =================
-function rayo(max) {
+function rayo(max, conAgua) {
   const o = camara.position, d = new THREE.Vector3(0, 0, -1).applyQuaternion(camara.quaternion);
   let x = Math.floor(o.x), y = Math.floor(o.y), z = Math.floor(o.z);
   const sx = Math.sign(d.x), sy = Math.sign(d.y), sz = Math.sign(d.z);
@@ -210,7 +259,8 @@ function rayo(max) {
   let n = [0, 0, 0], t = 0;
   while (t <= max) {
     const id = get(x, y, z);
-    if (id > 0 && !BLOQ[id].liquido && id !== B.PORTAL) return { x, y, z, n, id, t };
+    if (id > 0 && (conAgua ? id === B.AGUA : !BLOQ[id].liquido) && id !== B.PORTAL) return { x, y, z, n, id, t };
+    if (conAgua && id > 0 && !BLOQ[id].liquido && id !== B.PORTAL) return null;
     if (tx < ty && tx < tz) { x += sx; t = tx; tx += tdx; n = [-sx, 0, 0]; } else if (ty < tz) { y += sy; t = ty; ty += tdy; n = [0, -sy, 0]; } else { z += sz; t = tz; tz += tdz; n = [0, 0, -sz]; }
   }
   return null;
@@ -230,7 +280,7 @@ function tiempoRomper(id) {
   const b = BLOQ[id]; if (b.dureza < 0) return Infinity; if (modo === 'creativo') return 0.15; if (b.dureza === 0) return 0.05;
   const s = enMano(); const o = s && OBJ[s.it]; let vel = 1; const buena = o && o.herr === b.herr;
   if (buena) vel = o.vel; const puede = !b.nivel || (o && o.herr === 'pico' && o.nivel >= b.nivel);
-  let t = b.dureza * (puede ? 1.5 : 5) / vel; if (jug.enAgua) t *= 3; if (!jug.suelo && !jug.volando) t *= 2.5;
+  let t = b.dureza * (puede ? 1.5 : 5) / vel; if (jug.bajoAgua) t *= 5; if (!jug.suelo && !jug.volando && !jug.enAgua) t *= 5; // igual que el juego clásico
   return t;
 }
 function romperBloque(x, y, z, id) {
@@ -255,16 +305,15 @@ function trasQuitar(x, y, z) {
   // plantas sin suelo
   const arriba = get(x, y + 1, z); if (arriba > 0 && BLOQ[arriba].cruz) { set(x, y + 1, z, 0); const sl = BLOQ[arriba].suelta; if (modo !== 'creativo' && sl && (!BLOQ[arriba].prob || Math.random() < BLOQ[arriba].prob)) E.soltar(sl, 1, x + 0.5, y + 1.5, z + 0.5); }
   // arena y grava caen
-  let yy = y + 1; while (BLOQ[get(x, yy, z)]?.cae) { const id = get(x, yy, z); let dst = yy; while (dst > 0 && (get(x, dst - 1, z) === 0 || get(x, dst - 1, z) === B.AGUA)) dst--; if (dst === yy) break; set(x, yy, z, 0); set(x, dst, z, id); yy++; }
-  // el agua entra
-  if (get(x, y, z) === 0) { let ag = get(x, y + 1, z) === B.AGUA ? 2 : 0; for (const [a, c] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (get(x + a, y, z + c) === B.AGUA) ag++; if (ag >= 2) setTimeout(() => { if (get(x, y, z) === 0) { set(x, y, z, B.AGUA); trasQuitar(x, y - 1 + 1, z); } }, 400); }
+  let yy = y + 1; while (BLOQ[get(x, yy, z)]?.cae) { const id = get(x, yy, z); let dst = yy; while (dst > 0 && (get(x, dst - 1, z) === 0 || esLiq(get(x, dst - 1, z)))) dst--; if (dst === yy) break; set(x, yy, z, 0); set(x, dst, z, id); yy++; }
+  // el agua entra sola: la simulación de agua ya está avisada por set()
 }
 function romperNucleo(x, y, z) { set(x, y, z, 0); E.explotar(x + 0.5, y + 0.5, z + 0.5, 2, false); aviso('¡Núcleo destruido! Quedan ' + PILARES.filter(([px, pz, ph]) => get(px, ph + 1, pz) === B.NUCLEO).length); }
 const colores = {}; function colorDe(id) { if (colores[id] !== undefined) return colores[id]; const im = new Image(); im.src = icono(id); const c = document.createElement('canvas'); c.width = c.height = 1; const g = c.getContext('2d'); try { g.drawImage(im, 0, 0, 1, 1); const d = g.getImageData(0, 0, 1, 1).data; colores[id] = (d[0] << 16) | (d[1] << 8) | d[2]; } catch (e) { colores[id] = 0x888888; } return colores[id] || 0x888888; }
 
 function atacar(obj) {
-  if (cdGolpe > 0) return; cdGolpe = 0.45;
-  const s = enMano(), o = s && OBJ[s.it]; const n = (o && o.dano) || 1; const crit = !jug.suelo && jug.vel.y < 0 ? 1.5 : 1;
+  if (cdGolpe > 0) return;
+  const s = enMano(), o = s && OBJ[s.it]; cdGolpe = (o && o.cd) || 0.25; const n = (o && o.dano) || 1; const crit = !jug.suelo && jug.vel.y < 0 ? 1.5 : 1;
   if (obj.jefe) { E.jefe && E.jefe.herir(n * crit); }
   else if (obj.jugadorRed) RED.pegarA(obj.jugadorRed.id, n * crit, jug.pos);
   else E.herirMob(obj, n * crit, jug.pos.x, jug.pos.z);
@@ -277,13 +326,16 @@ function usar() {
   if (r) {
     if (r.id === B.MESA) { abrirInv('mesa'); return; }
     if (r.id === B.HORNO) { abrirInv('horno'); return; }
+    if (r.id === B.CAMA && !jug.agachado) { dormir(r); return; }
     if (r.id === B.COFRE && !jug.agachado) { abrirInv('cofre', r.x + ',' + r.y + ',' + r.z); return; }
     if (s && s.it === 'ojo_vacio' && r.id === B.OBSIDIANA && DIM === 0) {
       if (get(r.x, r.y + 1, r.z) === 0 && get(r.x, r.y + 2, r.z) === 0) { set(r.x, r.y + 1, r.z, B.PORTAL); quitar('ojo_vacio', 1); S.portal(); aviso('¡Portal al Vacío abierto! Métete dentro.'); }
       else aviso('Deja dos bloques libres encima de la obsidiana'); return;
     }
   }
-  if (s && o && o.comida) { if (jug.hambre < 20 || modo === 'pacifico') { jug.hambre = Math.min(20, jug.hambre + o.comida); jug.sat = Math.min(jug.hambre, jug.sat + o.comida * 0.6); quitar(s.it, 1); S.comer(); pintarVida(); } return; }
+  if (s && s.it === 'cubo') { const ra = rayo(5, true); if (ra) { set(ra.x, ra.y, ra.z, 0); S.poner(0); if (modo !== 'creativo') { if (s.n > 1) { s.n--; dar('cubo_agua', 1); } else jug.inv[jug.sel] = { it: 'cubo_agua', n: 1 }; pintarBarra(); } } return; }
+  if (s && s.it === 'cubo_agua') { if (r) { const x = r.x + r.n[0], y = r.y + r.n[1], z = r.z + r.n[2]; const ahi = get(x, y, z); if (ahi !== -1 && (fluible(ahi) || esLiq(ahi)) && y < H - 1) { ponerAgua(x, y, z, 8); S.poner(0); if (modo !== 'creativo') { jug.inv[jug.sel] = { it: 'cubo', n: 1 }; pintarBarra(); } } } return; }
+  if (s && o && o.comida) { if ((jug.hambre < 20 || modo === 'pacifico') && !comiendo) { comiendo = { t: 1.6, sel: jug.sel, it: s.it, son: 0 }; } return; }
   if (s && s.it === 'arco') { if (modo === 'creativo' || cuantos('flecha')) { if (modo !== 'creativo') quitar('flecha', 1); const d = new THREE.Vector3(0, 0, -1).applyQuaternion(camara.quaternion); E.disparar(camara.position.clone().addScaledVector(d, 0.6), d, 34, 'jug'); RED.enviarFlecha(camara.position, d); gastarMano(1); } else aviso('No tienes flechas'); return; }
   if (r && s && typeof s.it === 'number') {
     let x = r.x + r.n[0], y = r.y + r.n[1], z = r.z + r.n[2];
@@ -300,18 +352,26 @@ function usar() {
     if (modo !== 'creativo') quitar(id, 1);
   }
 }
-let balanceo = 0;
+let balanceo = 0, fasePaso = 0, ampPaso = 0, comiendo = null;
+// comer tarda 1,6 s; se cancela si cambias de casilla
+function comerTick(dt) {
+  if (!comiendo) return; const s = jug.inv[comiendo.sel];
+  if (jug.sel !== comiendo.sel || !s || s.it !== comiendo.it || jug.muerto || invAbierto) { comiendo = null; return; }
+  comiendo.t -= dt; comiendo.son -= dt; if (comiendo.son <= 0) { comiendo.son = 0.27; S.comer(); }
+  jug.vel.x *= 0.7; jug.vel.z *= 0.7;
+  if (comiendo.t <= 0) { const o = OBJ[s.it]; jug.hambre = Math.min(20, jug.hambre + o.comida); jug.sat = Math.min(jug.hambre, jug.sat + o.comida * 0.6); quitar(s.it, 1); comiendo = null; pintarVida(); pintarBarra(); }
+}
 function picar(dt) {
   cdGolpe = Math.max(0, cdGolpe - dt);
   const r = rayo(modo === 'creativo' ? 6 : 5);
-  if (r) { marco.visible = true; marco.position.set(r.x + 0.5, r.y + 0.5, r.z + 0.5); } else marco.visible = false;
+  if (r) { const al = BLOQ[r.id].alto || 1; marco.visible = true; marco.position.set(r.x + 0.5, r.y + al / 2, r.z + 0.5); marco.scale.y = al; grietas.scale.y = al; } else marco.visible = false;
   if (!picando || jug.muerto) { progreso = 0; objetivo = null; grietas.visible = false; return; }
   const m = mobApuntado(3.5); if (m && (!r || m.t < r.t)) { atacar(m.e); progreso = 0; grietas.visible = false; return; }
   if (!r) { progreso = 0; grietas.visible = false; return; }
   const key = r.x + ',' + r.y + ',' + r.z; if (objetivo !== key) { objetivo = key; progreso = 0; }
   if (modo === 'creativo' && cdGolpe > 0) return;
   const t = tiempoRomper(r.id); if (t === Infinity) return;
-  progreso += dt; balanceo = Math.max(balanceo, 0.6);
+  progreso += dt; if (balanceo < 0.03) balanceo = 1;
   if (Math.floor(progreso / 0.25) !== Math.floor((progreso - dt) / 0.25)) S.golpe(matDe(r.id));
   grietas.visible = t > 0.2; grietas.position.copy(marco.position); ponerGrieta(Math.floor(progreso / t * 8));
   if (progreso >= t) { romperBloque(r.x, r.y, r.z, r.id); progreso = 0; objetivo = null; grietas.visible = false; if (modo === 'creativo') cdGolpe = 0.22; }
@@ -323,11 +383,27 @@ let manoMesh = null, manoIt = undefined;
 function pintarMano() {
   const s = enMano(); const it = s ? s.it : null; if (it === manoIt) return; manoIt = it;
   if (manoMesh) { manoG.remove(manoMesh); manoMesh = null; }
-  if (it === null) { manoMesh = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.24), new THREE.MeshBasicMaterial({ color: 0xd9a77a })); manoMesh.position.set(0.3, -0.27, -0.62); manoMesh.rotation.set(0.35, 0.3, 0); }
-  else { const im = new Image(); im.src = img(it); const t = new THREE.Texture(im); im.onload = () => t.needsUpdate = true; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter;
-    if (typeof it === 'number' && !BLOQ[it].cruz) { manoMesh = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.12), new THREE.MeshBasicMaterial({ map: t })); manoMesh.position.set(0.3, -0.26, -0.55); manoMesh.rotation.set(0.2, 0.6, 0); }
-    else { manoMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.22), new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide })); manoMesh.position.set(0.3, -0.22, -0.55); manoMesh.rotation.set(0, -0.5, 0.3); } }
-  manoMesh.material.depthTest = false; manoMesh.renderOrder = 50; manoG.add(manoMesh);
+  manoMesh = new THREE.Group();
+  const lam = o => new THREE.MeshLambertMaterial(Object.assign(o.map ? { emissive: 0xffffff, emissiveMap: o.map, emissiveIntensity: 0.5 } : { emissive: new THREE.Color(o.color).multiplyScalar(0.5) }, o));
+  if (it === null) {
+    // brazo que sale de la esquina de abajo a la derecha (piel + manga)
+    const brazo = new THREE.Group();
+    const piel = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.17, 0.62), lam({ color: 0xd9a77a })); piel.position.z = -0.31;
+    const manga = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.19, 0.3), lam({ color: 0x1fb8d6 })); manga.position.z = 0.02;
+    brazo.add(piel, manga); brazo.position.set(0.36, -0.42, -0.22); brazo.rotation.set(0.12, 0.32, 0.05); manoMesh.add(brazo);
+  } else {
+    const im = new Image(); im.src = img(it); const t = new THREE.Texture(im); im.onload = () => t.needsUpdate = true; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter;
+    if (typeof it === 'number' && !BLOQ[it].cruz) {
+      const b = BLOQ[it], tx = n => { const t2 = new THREE.CanvasTexture(texLienzo(n)); t2.magFilter = t2.minFilter = THREE.NearestFilter; return t2; };
+      const caras = b.tex ? [1, 1, 0, 2, 1, 1].map(k => lam({ map: tx(b.tex[k] || b.tex[0]) })) : lam({ map: t });
+      const cubo = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.34 * (b.alto || 1), 0.34), caras); cubo.position.set(0.42, -0.4, -0.62); cubo.rotation.set(0.12, 0.78, 0); manoMesh.add(cubo);
+    } else {
+      const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42), lam({ map: t, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide }));
+      pl.position.set(0.4, -0.3, -0.62); pl.rotation.set(0.1, -1.05, 0.15); manoMesh.add(pl);
+    }
+  }
+  manoMesh.traverse(m => { if (m.material) { (Array.isArray(m.material) ? m.material : [m.material]).forEach(x => { x.depthTest = false; }); m.renderOrder = 50; } });
+  manoG.add(manoMesh);
 }
 
 // ================= cámara =================
@@ -336,9 +412,12 @@ function camaraJug(dt) {
   camara.position.set(jug.pos.x, jug.pos.y + ojo, jug.pos.z);
   camara.rotation.set(jug.pitch, jug.yaw, 0, 'YXZ');
   const mov = Math.hypot(jug.vel.x, jug.vel.z); balanceo = Math.max(0, balanceo - dt * 4);
-  const t = performance.now() / 1000;
-  manoG.position.set(Math.sin(t * 9) * 0.012 * Math.min(1, mov / 4), Math.abs(Math.cos(t * 9)) * 0.012 * Math.min(1, mov / 4) - balanceo * 0.1, balanceo * 0.08);
-  manoG.rotation.x = -balanceo * 0.8;
+  // balanceo al andar (arco) y golpe (sube hacia el centro y baja)
+  fasePaso += dt * Math.min(mov, 6) * 1.9; const k = jug.suelo && !jug.volando ? Math.min(1, mov / 4.3) : 0; ampPaso += (k - ampPaso) * Math.min(1, dt * 8);
+  const sw = balanceo > 0 ? Math.sin((1 - balanceo) * Math.PI) : 0, sw2 = balanceo > 0 ? Math.sin(Math.sqrt(1 - balanceo) * Math.PI) : 0;
+  manoG.position.set(Math.sin(fasePaso) * 0.035 * ampPaso - sw2 * 0.16, -Math.abs(Math.cos(fasePaso)) * 0.03 * ampPaso + sw2 * 0.08 - sw * 0.06, -sw * 0.12);
+  manoG.rotation.set(-sw * 0.75, sw2 * 0.45, sw * 0.25);
+  if (comiendo) { manoG.position.x -= 0.22; manoG.position.y += 0.12 + Math.sin(performance.now() / 45) * 0.012; manoG.rotation.y += 0.5; }
 }
 
 // ================= entrada: teclado y ratón =================
@@ -433,25 +512,67 @@ function abrirInv(s, ck) {
   $('pestCrea').classList.toggle('oculto', modo !== 'creativo'); $('pestCofre').classList.toggle('oculto', sitio !== 'cofre');
   $('inv').classList.remove('oculto'); pintarInv();
 }
-function cerrarInv() { invAbierto = false; $('inv').classList.add('oculto'); if (elegido >= 0) elegido = -1; pintarBarra(); capturar(); }
+function cerrarInv() { devolverRejilla(); invAbierto = false; $('inv').classList.add('oculto'); if (elegido >= 0) elegido = -1; pintarBarra(); capturar(); }
 $('cerrarInv').onclick = cerrarInv;
 $('pestanas').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; pestana = b.dataset.p; pintarInv(); });
 function combustible() { return cuantos('carbon') * 8 + cuantos(B.TRONCO) * 3 + cuantos(B.TABLONES) * 1; }
 function puedeHacer(rc) { const [, , ing, sit] = rc; if (sit === 'mesa' && sitio !== 'mesa' && sitio !== 'horno' && !cerca(B.MESA)) return false; if (sit === 'horno' && sitio !== 'horno' && !cerca(B.HORNO)) return false; for (const it in ing) { const id = isNaN(it) ? it : +it; if (cuantos(id) < ing[it]) return false; } if (sit === 'horno' && (mundo.fuego || 0) <= 0 && combustible() <= 0 && modo !== 'creativo') return false; return true; }
+// el horno tarda 10 s por pieza, como en el juego clásico; sigue cociendo aunque cierres el inventario
+const colaHorno = []; let relojHornoInv = 0;
+function hornoTick(dt) {
+  if (!colaHorno.length) return; const j = colaHorno[0]; j.t -= dt;
+  if (j.t <= 0) { colaHorno.shift(); const sobra = dar(j.res, j.cant); if (sobra) E.soltar(j.res, sobra, jug.pos.x, jug.pos.y + 1, jug.pos.z); S.coger(); aviso('Listo del horno: ' + nombreDe(j.res)); pintarBarra(); if (invAbierto) pintarInv(); }
+  relojHornoInv -= dt; if (invAbierto && pestana === 'fab' && relojHornoInv < 0) { relojHornoInv = 0.5; const el = $('sitioFab'); if (el) { const q = el.querySelector('.horno'); const txt = colaHorno.length ? ` · cociendo ${nombreDe(colaHorno[0].res)} ${Math.ceil(colaHorno[0].t)} s${colaHorno.length > 1 ? ' (+' + (colaHorno.length - 1) + ')' : ''}` : ''; if (q) q.textContent = txt; else el.insertAdjacentHTML('beforeend', '<span class="horno">' + txt + '</span>'); } }
+}
 function fabricar(n) {
   const rc = RECETAS[n]; if (!puedeHacer(rc)) { S.dano(); return; }
   const [res, cant, ing, sit] = rc;
   if (sit === 'horno') { if ((mundo.fuego || 0) <= 0) { if (cuantos('carbon')) { quitar('carbon', 1); mundo.fuego = 8; } else if (cuantos(B.TRONCO)) { quitar(B.TRONCO, 1); mundo.fuego = 3; } else { quitar(B.TABLONES, 1); mundo.fuego = 1; } } mundo.fuego--; }
   for (const it in ing) quitar(isNaN(it) ? it : +it, ing[it]);
+  if (sit === 'horno' && modo !== 'creativo') { colaHorno.push({ res, cant, t: 10 }); aviso('Al horno: ' + nombreDe(res) + ' (10 s)'); S.craft(); pintarInv(); return; }
   const sobra = dar(res, cant); if (sobra) E.soltar(res, sobra, jug.pos.x, jug.pos.y + 1, jug.pos.z);
   S.craft(); pintarInv();
 }
+// ---------- rejilla de fabricar (2x2 a mano, 3x3 en la mesa; las recetas no dependen de la forma) ----------
+const rejFab = new Array(9).fill(null);
+const tamRej = () => sitio === 'mesa' || (sitio !== 'horno' && cerca(B.MESA)) ? 3 : 2;
+function devolverRejilla() { for (let i = 0; i < 9; i++) { const c = rejFab[i]; if (!c) continue; const sobra = dar(c.it, c.n, c.dur); if (sobra) E.soltar(c.it, sobra, jug.pos.x, jug.pos.y + 1, jug.pos.z); rejFab[i] = null; } }
+function recetaRejilla() {
+  const cuenta = {}; let hay = false; for (const c of rejFab) if (c) { cuenta[c.it] = (cuenta[c.it] || 0) + c.n; hay = true; } if (!hay) return -1;
+  const tam = tamRej();
+  return RECETAS.findIndex(([, , ing, sit]) => { if (sit === 'horno' || (sit === 'mesa' && tam < 3)) return false; const ks = Object.keys(ing); if (ks.length !== Object.keys(cuenta).length) return false; return ks.every(k => cuenta[k] === ing[k]); });
+}
+function llenarRejilla(n) {
+  const [, , ing, sit] = RECETAS[n]; devolverRejilla();
+  if (sit === 'mesa' && tamRej() < 3) { aviso('Esta receta necesita una mesa de trabajo'); return; }
+  for (const it in ing) { const id = isNaN(it) ? it : +it; if (cuantos(id) < ing[it]) { S.dano(); aviso('Te falta: ' + nombreDe(id)); pintarInv(); return; } }
+  const celdas = tamRej() === 3 ? [0, 1, 2, 3, 4, 5, 6, 7, 8] : [0, 1, 3, 4]; const unidades = Object.values(ing).reduce((a, b) => a + b, 0); let c = 0;
+  for (const it in ing) { const id = isNaN(it) ? it : +it; if (unidades <= celdas.length) for (let k = 0; k < ing[it]; k++) { quitar(id, 1); rejFab[celdas[c++]] = { it: id, n: 1 }; } else { quitar(id, ing[it]); rejFab[celdas[c++]] = { it: id, n: ing[it] }; } }
+  S.coger(); pintarInv(); pintarBarra();
+}
+function cogerResultado() {
+  const n = recetaRejilla(); if (n < 0) return; const [res, cant, ing] = RECETAS[n];
+  for (const it in ing) { let falta = ing[it]; for (let i = 0; i < 9 && falta; i++) { const c = rejFab[i]; if (c && String(c.it) === it) { const m = Math.min(falta, c.n); c.n -= m; falta -= m; if (!c.n) rejFab[i] = null; } } }
+  const sobra = dar(res, cant); if (sobra) E.soltar(res, sobra, jug.pos.x, jug.pos.y + 1, jug.pos.z); S.craft(); pintarInv(); pintarBarra();
+}
+function pintarRejilla() {
+  const tam = tamRej(), celdas = tam === 3 ? [0, 1, 2, 3, 4, 5, 6, 7, 8] : [0, 1, 3, 4];
+  if (tam === 2) for (const i of [2, 5, 6, 7, 8]) if (rejFab[i]) { const c = rejFab[i]; rejFab[i] = null; const sobra = dar(c.it, c.n, c.dur); if (sobra) E.soltar(c.it, sobra, jug.pos.x, jug.pos.y + 1, jug.pos.z); }
+  $('fabRej').className = 'r' + tam; $('fabRej').innerHTML = celdas.map(i => htmlRanura(rejFab[i], 'g' + i, elegido === 'g' + i)).join('');
+  $('fabTit').textContent = tam === 3 ? 'Mesa de trabajo' : 'Fabricar';
+  const n = recetaRejilla(); const r = $('fabRes');
+  if (n >= 0) { const [res, cant] = RECETAS[n]; r.innerHTML = `<img src="${img(res)}" alt="">${cant > 1 ? '<i>' + cant + '</i>' : ''}`; r.title = nombreDe(res); r.classList.add('listo'); }
+  else { r.innerHTML = ''; r.title = ''; r.classList.remove('listo'); }
+}
+$('fabRej').addEventListener('click', e => { const r = e.target.closest('.ranura'); if (r) tocarRanura(r.dataset.i); });
+$('fabRes').addEventListener('click', cogerResultado);
 function pintarInv() {
   document.querySelectorAll('#pestanas button').forEach(b => b.classList.toggle('sel', b.dataset.p === pestana));
   $('panelFab').classList.toggle('oculto', pestana !== 'fab'); $('panelCrea').classList.toggle('oculto', pestana !== 'crea'); $('panelCofre').classList.toggle('oculto', pestana !== 'cofre');
   if (pestana === 'fab') {
+    $('fabZona').classList.toggle('oculto', sitio === 'horno'); if (sitio !== 'horno') pintarRejilla();
     const hayMesa = sitio === 'mesa' || sitio === 'horno' || cerca(B.MESA), hayHorno = sitio === 'horno' || cerca(B.HORNO);
-    $('sitioFab').innerHTML = `Fabricando ${hayHorno ? 'junto al <b>horno</b> y la mesa' : hayMesa ? 'en la <b>mesa de trabajo</b>' : 'con las manos (ponte cerca de una <b>mesa de trabajo</b> para más recetas)'}${hayHorno ? ` · combustible: ${(mundo.fuego || 0) + combustible()}` : ''}`;
+    $('sitioFab').innerHTML = `Fabricando ${hayHorno ? 'junto al <b>horno</b> y la mesa' : hayMesa ? 'en la <b>mesa de trabajo</b>' : 'con las manos (ponte cerca de una <b>mesa de trabajo</b> para la rejilla de 3×3)'}${hayHorno ? ` · combustible: ${(mundo.fuego || 0) + combustible()}` : ''}`;
     const orden = RECETAS.map((r, i) => [r, i]).sort((a, b) => (puedeHacer(b[0]) ? 1 : 0) - (puedeHacer(a[0]) ? 1 : 0));
     $('recetas').innerHTML = orden.map(([[res, cant, ing, sit], i]) => {
       const ok = puedeHacer(RECETAS[i]);
@@ -459,20 +580,21 @@ function pintarInv() {
       return `<div class="receta${ok ? '' : ' no'}" data-r="${i}"><img src="${img(res)}" alt=""><b>${nombreDe(res)}${cant > 1 ? ' ×' + cant : ''}</b><small>${ings}</small>${sit ? `<em>${sit === 'mesa' ? 'mesa' : 'horno'}</em>` : ''}</div>`;
     }).join('');
   } else if (pestana === 'crea') {
-    const todos = [...BLOQ.filter(b => b && b.id && b.id !== B.PORTAL && b.id !== B.AGUA).map(b => b.id), ...Object.keys(OBJ)];
+    const todos = [...BLOQ.filter(b => b && b.id && b.id !== B.PORTAL && !b.liquido).map(b => b.id), ...Object.keys(OBJ)];
     $('paleta').innerHTML = todos.map(it => `<div class="ranura" data-c="${it}" title="${nombreDe(it)}"><img src="${img(it)}" alt=""></div>`).join('');
   } else if (pestana === 'cofre') {
     const c = mundo.cofres[cofreKey]; let h = ''; for (let i = 0; i < 27; i++) h += htmlRanura(c[i], 'c' + i, elegido === 'c' + i); $('cofreRej').innerHTML = h;
   }
   let h = ''; for (let i = 9; i < 36; i++) h += htmlRanura(jug.inv[i], i, elegido === i); for (let i = 0; i < 9; i++) h += htmlRanura(jug.inv[i], i, elegido === i || (elegido < 0 && i === jug.sel)); $('invRej').innerHTML = h;
 }
-$('recetas').addEventListener('click', e => { const r = e.target.closest('.receta'); if (r) fabricar(+r.dataset.r); });
+$('recetas').addEventListener('click', e => { const r = e.target.closest('.receta'); if (!r) return; const n = +r.dataset.r; if (RECETAS[n][3] === 'horno' || sitio === 'horno') fabricar(n); else llenarRejilla(n); });
 $('paleta').addEventListener('click', e => { const r = e.target.closest('.ranura'); if (!r) return; const it = isNaN(r.dataset.c) ? r.dataset.c : +r.dataset.c; let i = jug.inv.findIndex((s, j) => j < 9 && !s); if (i < 0) i = jug.sel; jug.inv[i] = { it, n: maxPila(it) }; if (OBJ[it] && OBJ[it].dur) jug.inv[i].dur = OBJ[it].dur; S.coger(); pintarInv(); pintarBarra(); });
-function ranuraDe(ref) { if (typeof ref === 'string' && ref[0] === 'c') return [mundo.cofres[cofreKey], +ref.slice(1)]; return [jug.inv, +ref]; }
+function ranuraDe(ref) { if (typeof ref === 'string' && ref[0] === 'g') return [rejFab, +ref.slice(1)]; if (typeof ref === 'string' && ref[0] === 'c') return [mundo.cofres[cofreKey], +ref.slice(1)]; return [jug.inv, +ref]; }
 function tocarRanura(ref) {
   if (elegido === -1 || elegido === undefined) { const [arr, i] = ranuraDe(ref); if (!arr[i]) { if (typeof ref === 'number' && ref < 9) { jug.sel = ref; } pintarInv(); return; } elegido = ref; pintarInv(); return; }
   if (elegido === ref) { elegido = -1; if (typeof ref === 'number' && ref < 9) jug.sel = ref; pintarInv(); return; }
   const [a, i] = ranuraDe(elegido), [b, j] = ranuraDe(ref);
+  if (typeof ref === 'string' && ref[0] === 'g' && a[i] && (!b[j] || (b[j].it === a[i].it && b[j].n < maxPila(a[i].it))) && a[i].dur === undefined) { if (b[j]) b[j].n++; else b[j] = { it: a[i].it, n: 1 }; a[i].n--; if (!a[i].n) { a[i] = null; elegido = -1; } S.coger(); pintarInv(); pintarBarra(); return; }
   if (a[i] && b[j] && a[i].it === b[j].it && b[j].n < maxPila(b[j].it)) { const m = Math.min(a[i].n, maxPila(b[j].it) - b[j].n); b[j].n += m; a[i].n -= m; if (!a[i].n) a[i] = null; }
   else [a[i], b[j]] = [b[j], a[i]];
   elegido = -1; S.coger(); pintarInv(); pintarBarra();
@@ -499,7 +621,7 @@ function abrirChat() {
 function mostrarChat(quien, t) { const d = document.createElement('div'); d.textContent = quien + ': ' + t; $('chatLog').appendChild(d); setTimeout(() => d.remove(), 10500); }
 
 // ================= dimensiones =================
-function ponerEnSpawn() { const s = mundo.spawn; jug.pos.set(s[0] + 0.5, s[1], s[2] + 0.5); jug.vel.set(0, 0, 0); }
+function ponerEnSpawn() { const s = mundo.cama && !invitado ? [mundo.cama[0], mundo.cama[1] + 0.5625, mundo.cama[2]] : mundo.spawn; comprobarCama = !!(mundo.cama && !invitado); jug.pos.set(s[0] + 0.5, s[1], s[2] + 0.5); jug.vel.set(0, 0, 0); }
 async function cambiarDim(d, sinGuardar, posFija) {
   if (!sinGuardar) await guardar();
   S.portal(); $('cargando').classList.remove('oculto'); $('cargaTxt').textContent = d === 1 ? 'Entrando al Vacío…' : 'Volviendo a casa…';
@@ -523,6 +645,7 @@ function esperarCarga() {
       $('cargaBarra').style.width = (listos / total * 100) + '%';
       if ((listos >= total && datos.has(k(cx, cz))) || performance.now() - t0 > 25000) {
         // posar al jugador en el suelo si hace falta
+        if (comprobarCama && DIM === 0) { comprobarCama = false; const c = mundo.cama; if (get(c[0], c[1], c[2]) !== B.CAMA) { mundo.cama = null; aviso('Tu cama ya no está: vuelves al inicio'); const s = mundo.spawn; jug.pos.set(s[0] + 0.5, s[1], s[2] + 0.5); buscarSitio = true; } }
         if (buscarSitio || DIM === 1 || choca(jug.pos.x, jug.pos.y, jug.pos.z)) sitioLibre();
         jug.invul = 3; buscarSitio = false;
         $('cargando').classList.add('oculto'); res(); return;
@@ -544,7 +667,18 @@ function sitioLibre() {
   }
   const y = superficie(bx, bz); if (y > 0) jug.pos.y = y;
 }
-let buscarSitio = false;
+let buscarSitio = false, comprobarCama = false;
+// ================= camas =================
+function dormir(r) {
+  if (DIM === 1) { aviso('En el Vacío no se puede dormir'); return; }
+  const nueva = !mundo.cama || mundo.cama.join() !== [r.x, r.y, r.z].join();
+  mundo.cama = [r.x, r.y, r.z]; if (nueva && !invitado) aviso('Cama guardada: aquí reaparecerás');
+  const noche = Math.sin(hora * Math.PI * 2) < 0.02;
+  if (!noche) { if (!nueva || invitado) aviso('Solo se puede dormir de noche'); return; }
+  if (E.entes.some(e => e.clase === 'mob' && !e.t.pasivo && !e.remoto && e.pos.distanceTo(jug.pos) < 10)) { aviso('No puedes dormir: hay monstruos cerca'); return; }
+  const n = $('noche'); n.style.transition = 'opacity .9s'; n.style.opacity = 1; jug.vel.set(0, 0, 0);
+  setTimeout(() => { hora = 0.02; RED.enviarHora?.(hora); aviso('¡Buenos días!'); n.style.opacity = 0; }, 1300);
+}
 function jefeVencido() {
   mundo.jefeVivo = false; $('jefeBarra').classList.add('oculto');
   // portal de vuelta en el centro de la isla
@@ -642,7 +776,7 @@ RED.iniciar({
   ponerBloque: (d, x, y, z, id) => { if (d === DIM) set(x, y, z, id, true); else { /* otra dimensión: se guarda para luego */ } },
   cambiosActuales: () => objCambios(),
   dano: (n, desde) => dano(n, desde), chat: mostrarChat, aviso,
-  flecha: (o, d) => E.disparar(new THREE.Vector3(o.x, o.y, o.z), new THREE.Vector3(d.x, d.y, d.z), 34, 'otro'),
+  flecha: (o, d, s) => E.disparar(new THREE.Vector3(o.x, o.y, o.z), new THREE.Vector3(d.x, d.y, d.z), s || 34, 'otro'),
   jefe: () => { if (DIM === 1 && E.jefe) { E.quitarJefe(); jefeVencidoRemoto(); } mundo.jefeVivo = false; },
   alCaer: () => { aviso('Se ha cerrado la sala'); if (invitado) salirAlMenu(); },
 });
@@ -667,7 +801,7 @@ function bucle(t) {
     const dia = cieloHora(hora, DIM === 1, jug.bajoAgua);
     E.aparecer(dt, dif === 0 ? 1 : dia, DIM === 1);
     E.actualizarEntes(dt, dia);
-    cargarAlrededor(dt);
+    cargarAlrededor(dt); pasoAgua(dt); hornoTick(dt); comerTick(dt);
     luces(dia);
     RED.tick(dt);
   }

@@ -2,7 +2,10 @@
 const PREFIJO = 'neonmundo-v1-';
 const ALFA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 let C = null, peer = null, rol = null, host = null; const conns = new Map(); const otros = new Map();
-let miId = '', miNombre = 'Jugador', cambiosRed = {}, relojPos = 0, relojHora = 0;
+let miId = '', miNombre = 'Jugador', cambiosRed = {}, relojPos = 0, relojHora = 0, relojMobs = 0;
+// ganchos que rellena entes.js (monstruos sincronizados): estadoMobs(), mobs(lista), mobFuera(id), pegaMob(id, n, desde), boom(x, y, z)
+export const ganchos = {};
+export const miID = () => miId;
 const diag = m => { try { window.neonDiag && neonDiag('mundo red: ' + m); } catch (e) {} };
 
 export function iniciar(ctx) { C = ctx; try { const n = JSON.parse(localStorage.getItem('neon.cuenta') || 'null'); if (n && n.name) miNombre = n.name; else miNombre = localStorage.getItem('arcade.name')?.replace(/"/g, '') || 'Jugador' + Math.floor(Math.random() * 90 + 10); } catch (e) {} }
@@ -79,7 +82,11 @@ function alRecibir(d, de) {
     }
     case 'blq': guardarRed(d); C.ponerBloque(d.d, d.x, d.y, d.z, d.id); break;
     case 'chat': C.chat(d.n || '?', d.txt); break;
-    case 'flecha': if (d.d === C.dim) C.flecha(d.o, d.v); break;
+    case 'flecha': if (d.d === C.dim) C.flecha(d.o, d.v, d.s); break;
+    case 'mobs': if (d.d === C.dim && ganchos.mobs) ganchos.mobs(d.l); break;
+    case 'mobfuera': ganchos.mobFuera && ganchos.mobFuera(d.id); break;
+    case 'pegamob': ganchos.pegaMob && ganchos.pegaMob(d.id, d.n, d.desde); break;
+    case 'boom': if (d.d === C.dim && ganchos.boom) ganchos.boom(d.x, d.y, d.z); break;
     case 'pega': if (d.a === miId) C.dano(d.n, d.desde); else if (rol === 'host') { const c = conns.get(d.a); if (c) enviarA(c, d); } break;
     case 'jefe': C.jefe(); C.aviso('¡Han vencido al Leviatán!'); break;
     case 'hora': C.hora = d.h; break;
@@ -89,7 +96,11 @@ function alRecibir(d, de) {
 function guardarRed(d) { const key = Math.floor(d.x / 16) + ',' + Math.floor(d.z / 16); const i = (d.x - Math.floor(d.x / 16) * 16) + (d.z - Math.floor(d.z / 16) * 16) * 16 + d.y * 256; cambiosRed[d.d] = cambiosRed[d.d] || {}; const arr = cambiosRed[d.d][key] = cambiosRed[d.d][key] || []; arr.push([i, d.id]); }
 export function enviarBloque(dim, x, y, z, id) { if (!rol) return; const m = { t: 'blq', d: dim, x, y, z, id, n: miNombre }; if (rol === 'cli') guardarRed(m); mandar(m); }
 export function enviarChat(txt) { mandar({ t: 'chat', n: miNombre, txt }); }
-export function enviarFlecha(o, v) { mandar({ t: 'flecha', d: C.dim, o: { x: o.x, y: o.y, z: o.z }, v: { x: v.x, y: v.y, z: v.z } }); }
+export function enviarFlecha(o, v, s) { if (!rol) return; const m = { t: 'flecha', d: C.dim, o: { x: o.x, y: o.y, z: o.z }, v: { x: v.x, y: v.y, z: v.z } }; if (s) m.s = s; mandar(m); }
+export function enviarHora(h) { if (rol) mandar({ t: 'hora', h }); }
+export function mobFuera(id) { if (rol) mandar({ t: 'mobfuera', id }); }
+export function pegarMob(id, n, desde) { if (rol) mandar({ t: 'pegamob', id, n, desde: { x: desde.x, z: desde.z } }); }
+export function enviarBoom(x, y, z) { if (rol) mandar({ t: 'boom', d: C.dim, x, y, z }); }
 export function pegarA(id, n, desde) { mandar({ t: 'pega', a: id, n, desde: { x: desde.x, z: desde.z } }); }
 export function enviarJefe() { mandar({ t: 'jefe' }); }
 export function enviarDim() { relojPos = 0; }
@@ -98,6 +109,8 @@ export function tick(dt) {
   if (!rol) return;
   relojPos -= dt;
   if (relojPos <= 0) { relojPos = 0.1; const p = C.jug.pos; mandar({ t: 'pos', id: miId, n: miNombre, x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), yaw: +C.jug.yaw.toFixed(2), d: C.dim }); }
+  relojMobs -= dt;
+  if (relojMobs <= 0 && otros.size && ganchos.estadoMobs) { relojMobs = 0.1; const l = ganchos.estadoMobs(); if (l.length) mandar({ t: 'mobs', d: C.dim, l }); }
   if (rol === 'host') { relojHora -= dt; if (relojHora <= 0) { relojHora = 10; difundir({ t: 'hora', h: C.hora }); } }
   for (const o of otros.values()) if (o.pos) {
     const antes = o.pos.clone(); o.pos.lerp(o.objetivo, Math.min(1, dt * 10)); o.obj.position.copy(o.pos); o.obj.rotation.y = o.yaw || 0;
