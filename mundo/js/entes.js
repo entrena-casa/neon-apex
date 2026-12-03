@@ -1,5 +1,5 @@
 // Seres del mundo: objetos tirados, animales, monstruos, flechas, bolas de fuego, partículas y el Leviatán.
-import { THREE, escena } from './motor.js';
+import { THREE, escena, camara } from './motor.js';
 import { B, BLOQ, OBJ, icono } from './bloques.js';
 import { S } from './sonido.js';
 import { PILARES } from './gen.js';
@@ -100,6 +100,13 @@ const TIPOS = {
     g.add(...g.patas); return g; } },
   sombra: { vida: 20, ancho: 0.6, alto: 1.9, vel: 2.4, ataque: 3, suelta: [['carne', 0, 2], ['gel', 0, 1]], sol: true, modelo() { return humanoide(0x3a2a5a, 0x221836, 0x20e3ff); } },
   arquero: { vida: 20, ancho: 0.6, alto: 1.9, vel: 2.2, ataque: 3, arquero: true, suelta: [['flecha', 0, 3], ['palo', 0, 2]], sol: true, modelo() { return humanoide(0xb8b8c0, 0x8a8a94, 0xff2bd6, true); } },
+  // errante: el habitante del Vacío. Alto y flaco, neutral hasta que le miras a la cara o le pegas; se teletransporta
+  errante: { vida: 40, ancho: 0.6, alto: 2.9, vel: 2.6, ataque: 7, neutral: true, suelta: [['gel', 0, 1]], modelo() {
+    const g = new THREE.Group(), c = 0x0c0a10;
+    g.add(caja(0.42, 0.7, 0.22, c, 0, 2.0, 0)); g.add(caja(0.48, 0.44, 0.48, c, 0, 2.6, 0));
+    g.add(caja(0.16, 0.05, 0.02, 0xd04cff, -0.12, 2.6, 0.25, true), caja(0.16, 0.05, 0.02, 0xd04cff, 0.12, 2.6, 0.25, true));
+    const bi = pata(0.1, 1.45, 0.1, c, -0.27, 2.32, 0), bd = pata(0.1, 1.45, 0.1, c, 0.27, 2.32, 0); g.add(bi, bd); g.brazos = [bi, bd];
+    g.patas = [pata(0.11, 1.65, 0.11, c, -0.1, 1.65, 0), pata(0.11, 1.65, 0.11, c, 0.1, 1.65, 0)]; g.add(...g.patas); return g; } },
   chispa: { vida: 20, ancho: 0.6, alto: 1.6, vel: 2.1, explota: true, suelta: [['gel', 1, 2]], modelo() {
     const g = new THREE.Group(); const c = 0x2fcf7a;
     g.add(caja(0.5, 0.9, 0.4, c, 0, 0.95, 0)); g.add(caja(0.5, 0.5, 0.5, 0x39ff88, 0, 1.65, 0));
@@ -168,10 +175,17 @@ export function explotar(x, y, z, radio, romper, red) {
   for (const e of entes) if (e.clase === 'mob') { const dm = e.pos.distanceTo(new THREE.Vector3(x, y, z)); if (dm < radio * 2) herirMob(e, (1 - dm / (radio * 2)) * 15, x, z); }
 }
 
+function saltoErrante(e, cerca) {
+  // se teletransporta a un sitio con suelo a 8-24 bloques (o junto al jugador si 'cerca')
+  const b = cerca ? J.jug.pos : e.pos;
+  for (let k = 0; k < 12; k++) { const a = Math.random() * 6.28, r = cerca ? 2 + Math.random() * 3 : 8 + Math.random() * 16, x = Math.floor(b.x + Math.cos(a) * r), z = Math.floor(b.z + Math.sin(a) * r), y = J.superficie(x, z);
+    if (y > 0 && Math.abs(y - b.y) < 12) { chispas(e.pos.x, e.pos.y + 1.4, e.pos.z, 0xb04cff, 14, 3); e.pos.set(x + 0.5, y, z + 0.5); e.vel.set(0, 0, 0); if (e.objetivo) e.objetivo.copy(e.pos); chispas(e.pos.x, e.pos.y + 1.4, e.pos.z, 0xb04cff, 14, 3); return; } }
+}
+const tmpMira = new THREE.Vector3(), tmpCam = new THREE.Vector3();
 export function herirMob(e, n, dx, dz) {
   if (e.golpeado > 0.35 && n < 100) return false;
   if (e.remoto) { e.golpeado = 0.5; S.pega(); destello(e); RED.pegarMob(e.nid, n, { x: dx, z: dz }); return true; } // lo aplica su dueño
-  e.vida -= n; e.golpeado = 0.5; S.pega();
+  e.vida -= n; e.golpeado = 0.5; S.pega(); if (e.t.neutral) { e.enfadado = true; if (Math.random() < 0.5 && e.vida > 0) saltoErrante(e); }
   const k = new THREE.Vector3(e.pos.x - dx, 0, e.pos.z - dz).normalize().multiplyScalar(6); e.vel.x = k.x; e.vel.z = k.z; e.vel.y = 4;
   destello(e);
   if (e.t.pasivo) { e.huye = 4; }
@@ -237,13 +251,18 @@ export function actualizarEntes(dt, dia) {
     const bl = blanco(e), bp = bl.pos, dx = bp.x - e.pos.x, dz = bp.z - e.pos.z, dist = bl.d, dy = bp.y - e.pos.y;
     const pegar = n => bl.id ? RED.pegarA(bl.id, n, e.pos) : J.dano(n, e.pos);
     let quiero = 0, ang = e.rumbo;
-    const persigue = !t.pasivo && dist < 20 && J.modo !== 'creativo' && Math.abs(dy) < 10;
+    if (t.neutral && !e.enfadado && !bl.id && dist < 64 && J.modo !== 'creativo') { // ¿le estoy mirando a la cara?
+      camara.getWorldDirection(tmpCam); tmpMira.set(e.pos.x - camara.position.x, e.pos.y + 2.6 - camara.position.y, e.pos.z - camara.position.z); const l = tmpMira.length();
+      if (tmpMira.dot(tmpCam) / l > 1 - 0.025 / Math.max(1, l * 0.3)) { e.mirado = (e.mirado || 0) + dt; if (e.mirado > 0.25) e.enfadado = true; } else e.mirado = 0; }
+    if (t.neutral && e.enfadado && dist > 8 && Math.random() < dt * 0.25) saltoErrante(e, true);
+    if (t.neutral && !e.enfadado && Math.random() < dt * 0.02) saltoErrante(e);
+    const persigue = !t.pasivo && (!t.neutral || e.enfadado) && dist < (t.neutral ? 64 : 20) && J.modo !== 'creativo' && Math.abs(dy) < 10;
     if (persigue) {
       ang = Math.atan2(dx, dz); quiero = 1;
       if (t.arquero) { if (dist < 7) quiero = -0.7; else if (dist < 14) quiero = 0; if (dist < 16 && e.cd <= 0) { e.cd = J.dif === 3 ? 1.2 : 2; const fo = new THREE.Vector3(e.pos.x, e.pos.y + 1.5, e.pos.z), fv = new THREE.Vector3(dx, dy + 0.8 + dist * 0.08, dz); disparar(fo, fv, 22, 'mob'); RED.conectado() && RED.enviarFlecha(fo, fv, 22); } }
       if (t.explota) {
-        if (dist < 2.6) { if (e.mecha < 0) { e.mecha = 1.5; S.mecha(); } quiero = 0; }
-        else if (e.mecha >= 0 && dist > 5) e.mecha = -1;
+        if (dist < 3) { if (e.mecha < 0) { e.mecha = 1.5; S.mecha(); } quiero = 0; }
+        else if (e.mecha >= 0 && dist > 7) e.mecha = -1;
         if (e.mecha >= 0) { e.mecha -= dt; const s = 1 + (1.5 - e.mecha) * 0.15; e.obj.scale.set(s, s, s); if (e.mecha <= 0) { e.muerto = true; explotar(e.pos.x, e.pos.y + 0.8, e.pos.z, J.dif === 3 ? 4 : 3, true, true); continue; } }
       }
       if (t.ataque && dist < 1.3 && Math.abs(dy) < 1.8 && e.cd <= 0) { e.cd = 1; pegar(t.ataque * (J.dif === 3 ? 1.5 : J.dif === 1 ? 0.5 : 1)); }
@@ -275,7 +294,12 @@ export function actualizarEntes(dt, dia) {
 let reloj = 0;
 export function aparecer(dt, dia, vacio) {
   reloj -= dt; if (reloj > 0) return; reloj = 1;
-  if (vacio) return;
+  if (vacio) {
+    const n = entes.filter(e => e.clase === 'mob' && e.tipo === 'errante').length; if (n >= 24 || Math.random() < 0.6) return;
+    const jp = J.jug.pos, ang = Math.random() * 6.28, r = 24 + Math.random() * 40, x = Math.floor(jp.x + Math.sin(ang) * r), z = Math.floor(jp.z + Math.cos(ang) * r);
+    for (let i = 0; i < 4; i++) { const xx = x + Math.floor(Math.random() * 7) - 3, zz = z + Math.floor(Math.random() * 7) - 3, y = J.superficie(xx, zz); if (y > 0 && J.get(xx, y - 1, zz) === B.PIEDRA_VACIO) crearMob('errante', xx + 0.5, y, zz + 0.5); }
+    return;
+  }
   const jp = J.jug.pos;
   const mobs = entes.filter(e => e.clase === 'mob'); const hostiles = mobs.filter(e => !e.t.pasivo).length, pasivos = mobs.length - hostiles;
   const ang = Math.random() * 6.28, r = 24 + Math.random() * 22;
@@ -320,7 +344,7 @@ export function crearJefe(vivo) {
       const cab = segs[0], jp = J.jug.pos; this.t += dt; this.cd -= dt; this.herido = Math.max(0, this.herido - dt);
       // curación desde núcleos
       let cerca = null, dmin = 1e9;
-      for (const [px, pz, ph] of PILARES) if (J.get(px, ph + 1, pz) === B.NUCLEO) { const d = Math.hypot(cab.position.x - px, cab.position.z - pz); if (d < dmin) { dmin = d; cerca = [px + 0.5, ph + 1.5, pz + 0.5]; } }
+      for (const [px, pz, ph] of PILARES) if (J.get(px, ph + 2, pz) === B.NUCLEO) { const d = Math.hypot(cab.position.x - px, cab.position.z - pz); if (d < dmin) { dmin = d; cerca = [px + 0.5, ph + 2.5, pz + 0.5]; } }
       if (cerca && dmin < 70 && this.vida > 0) { this.vida = Math.min(this.max, this.vida + dt * 2); rayo.visible = true; rayo.geometry.setFromPoints([new THREE.Vector3(...cerca), cab.position.clone()]); } else rayo.visible = false;
       if (this.estado === 'muere') {
         cab.position.y += dt * 4; segs.forEach(s => s.rotation.y += dt * 3);
@@ -330,13 +354,13 @@ export function crearJefe(vivo) {
       }
       if (this.estado === 'circular') {
         this.ang += dt * 0.35; const r = 48 + Math.sin(this.t * 0.3) * 8;
-        this.objetivo.set(Math.cos(this.ang) * r, 86 + Math.sin(this.t * 0.7) * 6, Math.sin(this.ang) * r);
+        this.objetivo.set(Math.cos(this.ang) * r, 94 + Math.sin(this.t * 0.7) * 8, Math.sin(this.ang) * r);
         if (this.cd <= 0) { this.cd = J.dif === 3 ? 4 : 6.5; this.estado = Math.random() < 0.55 ? 'picado' : 'fuego'; this.t = 0; }
       } else if (this.estado === 'picado') {
         this.objetivo.set(jp.x, jp.y + 1, jp.z);
         if (cab.position.distanceTo(this.objetivo) < 3 || this.t > 7) { this.estado = 'subir'; this.t = 0; }
       } else if (this.estado === 'subir') {
-        this.objetivo.set(cab.position.x * 1.2, 92, cab.position.z * 1.2); if (this.t > 2.5) { this.estado = 'circular'; this.t = 0; this.cd = 5; }
+        this.objetivo.set(cab.position.x * 1.2, 100, cab.position.z * 1.2); if (this.t > 2.5) { this.estado = 'circular'; this.t = 0; this.cd = 5; }
       } else if (this.estado === 'fuego') {
         this.objetivo.set(jp.x + 20, jp.y + 18, jp.z + 20);
         if (this.t > 1.2 && this.t < 4 && Math.random() < dt * 2.5) disparar(cab.position.clone(), new THREE.Vector3(jp.x - cab.position.x, jp.y + 1 - cab.position.y, jp.z - cab.position.z), 16, 'jefe', 'fuego');

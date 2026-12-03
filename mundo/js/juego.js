@@ -1,7 +1,7 @@
 // NEON MUNDO — juego principal
 import { U, THREE, escena, camara, render, iniciarMotor, ponerMalla, quitarMalla, quitarTodas, hayMalla, cieloHora, marco, grietas, ponerGrieta } from './motor.js';
 import { B, BLOQ, OBJ, RECETAS, nombreDe, maxPila, icono, UV, texLienzo } from './bloques.js';
-import { CS, H, MAR, PILARES, semilla as semillaGen, columna } from './gen.js';
+import { CS, H, MAR, PILARES, semilla as semillaGen, columna, islaDe, ISLA_CEL } from './gen.js';
 import * as A from './almacen.js';
 import { S, activarAudio, matDe } from './sonido.js';
 import * as E from './entes.js';
@@ -31,6 +31,7 @@ function get(x, y, z) {
   return d[(x - cx * CS) + (z - cz * CS) * CS + y * 256];
 }
 const solido = (x, y, z) => { const id = get(x, y, z); return id === -1 ? true : BLOQ[id].solido; };
+function setLejos(x, y, z, id) { const cx = Math.floor(x / CS), cz = Math.floor(z / CS), key = k(cx, cz); if (datos.get(key)) return set(x, y, z, id); const i = (x - cx * CS) + (z - cz * CS) * CS + y * 256; worker.postMessage({ t: 'set', x, y, z, id, antes: 0 }); if (!cambios.has(key)) cambios.set(key, new Map()); cambios.get(key).set(i, id); sucios.add(key); }
 function set(x, y, z, id, remoto) {
   if (y < 0 || y >= H) return; const cx = Math.floor(x / CS), cz = Math.floor(z / CS), key = k(cx, cz); const d = datos.get(key); if (!d) return;
   const i = (x - cx * CS) + (z - cz * CS) * CS + y * 256; const antes = d[i]; if (antes === id) return;
@@ -156,7 +157,10 @@ function pintarVida() {
   const nivel = Math.floor(xp / 7); $('xp').querySelector('b').style.width = (xp % 7) / 7 * 100 + '%'; $('xp').querySelector('span').textContent = nivel > 0 ? nivel : '';
 }
 function aviso(t) { const d = document.createElement('div'); d.textContent = t; $('avisos').appendChild(d); setTimeout(() => d.remove(), 3300); while ($('avisos').children.length > 4) $('avisos').firstChild.remove(); }
-$('barra').addEventListener('pointerdown', e => { const r = e.target.closest('.ranura'); if (r) { jug.sel = +r.dataset.i; pintarBarra(); e.stopPropagation(); } });
+// barra: tocar = elegir; mantener 1,2 s = tirar el montón entero
+let barraTm = null;
+$('barra').addEventListener('pointerdown', e => { const r = e.target.closest('.ranura'); if (r) { const i = +r.dataset.i; jug.sel = i; pintarBarra(); e.stopPropagation(); clearTimeout(barraTm); barraTm = setTimeout(() => { const st = jug.inv[i]; if (!st || !jugando) return; const d = new THREE.Vector3(0, 0, -1).applyQuaternion(camara.quaternion).multiplyScalar(4); E.soltar(st.it, st.n, camara.position.x, camara.position.y - 0.3, camara.position.z, d).edad = -1.5; jug.inv[i] = null; S.coger(); pintarBarra(); }, 1200); } });
+['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => $('barra').addEventListener(ev, () => clearTimeout(barraTm)));
 
 // ================= daño, vida, muerte =================
 function dano(n, desde, empuje = 5) {
@@ -205,7 +209,7 @@ function fisica(dt) {
   jug.vel.x += (wx - jug.vel.x) * Math.min(1, dt * ctrl); jug.vel.z += (wz - jug.vel.z) * Math.min(1, dt * ctrl);
   if (jug.volando) { jug.vel.y += (((saltar ? 1 : 0) - (agachar ? 1 : 0)) * 9 - jug.vel.y) * Math.min(1, dt * 10); }
   else if (jug.enAgua) { jug.vel.y -= 9 * dt; if (saltar) jug.vel.y = Math.min(jug.vel.y + 30 * dt, 3.6); jug.vel.y = Math.max(jug.vel.y, -3); jug.caida = 0; }
-  else { jug.vel.y -= 28 * dt; jug.vel.y = Math.max(jug.vel.y, -50); if (saltar && jug.suelo) { jug.vel.y = 8.6; jug.gasto += corre ? 0.2 : 0.05; } }
+  else { jug.vel.y -= 28 * dt; jug.vel.y = Math.max(jug.vel.y, -78.4); if (saltar && jug.suelo) { jug.vel.y = 8.4; jug.gasto += corre ? 0.2 : 0.05; } }
   const antesY = jug.pos.y; const estabaSuelo = jug.suelo;
   // mover por ejes
   const p = jug.pos, v = jug.vel; const pasos = Math.ceil(Math.max(Math.abs(v.x), Math.abs(v.y), Math.abs(v.z)) * dt / 0.35) || 1; const h = dt / pasos;
@@ -225,11 +229,24 @@ function fisica(dt) {
   // pasos
   const horiz = Math.hypot(v.x, v.z); relojPaso -= dt * horiz;
   if (jug.suelo && relojPaso < 0) { relojPaso = 1.9; S.paso(matDe(get(Math.floor(p.x), Math.floor(p.y - 0.1), Math.floor(p.z)))); }
-  jug.gasto += horiz * dt * (corre ? 0.1 : 0.01);
+  jug.gasto += horiz * dt * (corre ? 0.1 : 0); // andar no cansa; correr 0,1 por metro
   // cactus
   relojCactus -= dt; if (relojCactus < 0) { relojCactus = 0.5; for (const [ox, oz] of [[0.4, 0], [-0.4, 0], [0, 0.4], [0, -0.4], [0, 0]]) if (get(Math.floor(p.x + ox), Math.floor(p.y + 0.1), Math.floor(p.z + oz)) === B.CACTUS || get(Math.floor(p.x + ox), Math.floor(p.y - 0.1), Math.floor(p.z + oz)) === B.CACTUS) { dano(1); break; } }
   // portal
-  if (pies === B.PORTAL && !portalCD) { portalCD = true; cambiarDim(DIM === 0 ? 1 : 0); }
+  if (pies === B.PORTAL && !portalCD) { portalCD = true; const r = Math.hypot(p.x, p.z); if (DIM === 1 && r > 60) usarPasarela(r); else cambiarDim(DIM === 0 ? 1 : 0); }
+}
+// pasarelas del Vacío: desde el anillo (radio 96, y 75) llevan a una isla a ~1100 bloques en la misma dirección, y vuelta
+async function usarPasarela(r) {
+  const p = jug.pos;
+  if (r > 900) { const a = Math.atan2(p.z, p.x); await cambiarDim(1, false, [Math.floor(Math.cos(a) * 92) + 0.5, 76, Math.floor(Math.sin(a) * 92) + 0.5]); return; }
+  const a = Math.atan2(p.z, p.x), tx = Math.cos(a) * 1100, tz = Math.sin(a) * 1100;
+  let mejor = null, dm = 1e9; const cx = Math.floor(tx / ISLA_CEL), cz = Math.floor(tz / ISLA_CEL);
+  for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) { const I = islaDe(cx + i, cz + j); if (!I || I.rad < 10) continue; const d = Math.hypot(I.x - tx, I.z - tz); if (d < dm) { dm = d; mejor = I; } }
+  if (!mejor) { aviso('La pasarela no lleva a ningún sitio'); return; }
+  await cambiarDim(1, false, [mejor.x + 0.5, mejor.top + 4, mejor.z + 0.5]);
+  // pasarela de vuelta encima de la isla, a 3 bloques del sitio de llegada
+  const gx = mejor.x + 3, gz = mejor.z, gy = mejor.top + 6;
+  if (get(gx, gy, gz) !== B.PORTAL) { set(gx, gy, gz, B.PORTAL); set(gx, gy - 1, gz, B.LECHO); set(gx, gy + 1, gz, B.LECHO); for (const [ox, oz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { set(gx + ox, gy - 1, gz + oz, B.LECHO); set(gx + ox, gy + 1, gz + oz, B.LECHO); } }
 }
 let portalCD = false;
 
@@ -239,11 +256,11 @@ function metabolismo(dt) {
   if (modo === 'creativo' || jug.muerto) return;
   if (jug.bajoAgua) { jug.aire -= dt; if (jug.aire < 0) { jug.aire = 0.999; dano(2); } } else jug.aire = Math.min(15, jug.aire + dt * 4);
   if (modo === 'pacifico') { relojHambre += dt; if (relojHambre > 1.5) { relojHambre = 0; if (jug.vida < 20) { jug.vida++; } if (jug.hambre < 20) jug.hambre++; } pintarVida(); return; }
-  jug.gasto += dt * 0.012;
-  if (jug.gasto >= 1) { jug.gasto -= 1; if (jug.sat > 0) jug.sat = Math.max(0, jug.sat - 1); else jug.hambre = Math.max(0, jug.hambre - 1); }
+  // 4 de cansancio = 1 punto de hambre (primero se gasta la saturación)
+  if (jug.gasto >= 4) { jug.gasto -= 4; if (jug.sat > 0) jug.sat = Math.max(0, jug.sat - 1); else jug.hambre = Math.max(0, jug.hambre - 1); }
   relojHambre += dt;
   if (relojHambre > 4) { relojHambre = 0;
-    if (jug.hambre >= 18 && jug.vida < 20) { jug.vida = Math.min(20, jug.vida + 1); jug.gasto += 0.75; }
+    if (jug.hambre >= 18 && jug.vida < 20) { jug.vida = Math.min(20, jug.vida + 1); jug.gasto += 6; }
     else if (jug.hambre <= 0 && (dif === 3 || jug.vida > (dif === 1 ? 10 : 1))) dano(1);
   }
   pintarVida();
@@ -296,7 +313,7 @@ function romperBloque(x, y, z, id) {
       if (sl) E.soltar(sl, sl === 'carbon' || sl === 'neonita' ? 1 + (Math.random() < 0.3 ? 1 : 0) : 1, x + 0.5, y + 0.5, z + 0.5);
     }
     if (o && o.herr) gastarMano(1);
-    jug.gasto += 0.025;
+    jug.gasto += 0.005;
     if (id === B.COFRE && mundo.cofres) { const c = mundo.cofres[x + ',' + y + ',' + z]; if (c) { for (const s2 of c) if (s2) E.soltar(s2.it, s2.n, x + 0.5, y + 0.5, z + 0.5); delete mundo.cofres[x + ',' + y + ',' + z]; } }
   }
   trasQuitar(x, y, z);
@@ -308,7 +325,7 @@ function trasQuitar(x, y, z) {
   let yy = y + 1; while (BLOQ[get(x, yy, z)]?.cae) { const id = get(x, yy, z); let dst = yy; while (dst > 0 && (get(x, dst - 1, z) === 0 || esLiq(get(x, dst - 1, z)))) dst--; if (dst === yy) break; set(x, yy, z, 0); set(x, dst, z, id); yy++; }
   // el agua entra sola: la simulación de agua ya está avisada por set()
 }
-function romperNucleo(x, y, z) { set(x, y, z, 0); E.explotar(x + 0.5, y + 0.5, z + 0.5, 2, false); aviso('¡Núcleo destruido! Quedan ' + PILARES.filter(([px, pz, ph]) => get(px, ph + 1, pz) === B.NUCLEO).length); }
+function romperNucleo(x, y, z) { set(x, y, z, 0); E.explotar(x + 0.5, y + 0.5, z + 0.5, 2, false); aviso('¡Núcleo destruido! Quedan ' + PILARES.filter(([px, pz, ph]) => get(px, ph + 2, pz) === B.NUCLEO).length); }
 const colores = {}; function colorDe(id) { if (colores[id] !== undefined) return colores[id]; const im = new Image(); im.src = icono(id); const c = document.createElement('canvas'); c.width = c.height = 1; const g = c.getContext('2d'); try { g.drawImage(im, 0, 0, 1, 1); const d = g.getImageData(0, 0, 1, 1).data; colores[id] = (d[0] << 16) | (d[1] << 8) | d[2]; } catch (e) { colores[id] = 0x888888; } return colores[id] || 0x888888; }
 
 function atacar(obj) {
@@ -359,7 +376,7 @@ function comerTick(dt) {
   if (jug.sel !== comiendo.sel || !s || s.it !== comiendo.it || jug.muerto || invAbierto) { comiendo = null; return; }
   comiendo.t -= dt; comiendo.son -= dt; if (comiendo.son <= 0) { comiendo.son = 0.27; S.comer(); }
   jug.vel.x *= 0.7; jug.vel.z *= 0.7;
-  if (comiendo.t <= 0) { const o = OBJ[s.it]; jug.hambre = Math.min(20, jug.hambre + o.comida); jug.sat = Math.min(jug.hambre, jug.sat + o.comida * 0.6); quitar(s.it, 1); comiendo = null; pintarVida(); pintarBarra(); }
+  if (comiendo.t <= 0) { const o = OBJ[s.it]; jug.hambre = Math.min(20, jug.hambre + o.comida); jug.sat = Math.min(jug.hambre, jug.sat + (o.sat ?? o.comida * 0.6)); quitar(s.it, 1); comiendo = null; pintarVida(); pintarBarra(); }
 }
 function picar(dt) {
   cdGolpe = Math.max(0, cdGolpe - dt);
@@ -380,29 +397,56 @@ function picar(dt) {
 // ================= mano en primera persona =================
 const manoG = new THREE.Group(); camara.add(manoG);
 let manoMesh = null, manoIt = undefined;
+// objeto plano 16×16 → pieza en 3D con 1 píxel de grosor (como en el juego clásico)
+function extruir(lz) {
+  const d = lz.getContext('2d').getImageData(0, 0, 16, 16).data, op = (x, y) => x >= 0 && x < 16 && y >= 0 && y < 16 && d[(y * 16 + x) * 4 + 3] > 128;
+  const pos = [], col = [], c = new THREE.Color(), g = 1 / 16, zf = g / 2;
+  const quad = (v, k) => { for (const i of [0, 1, 2, 0, 2, 3]) { pos.push(...v[i]); col.push(c.r * k, c.g * k, c.b * k); } };
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if (op(x, y)) {
+    const i = (y * 16 + x) * 4; c.setRGB(d[i] / 255, d[i + 1] / 255, d[i + 2] / 255, THREE.SRGBColorSpace);
+    const x0 = x * g - 0.5, x1 = x0 + g, y1 = 0.5 - y * g, y0 = y1 - g;
+    quad([[x0, y0, zf], [x1, y0, zf], [x1, y1, zf], [x0, y1, zf]], 1);
+    quad([[x1, y0, -zf], [x0, y0, -zf], [x0, y1, -zf], [x1, y1, -zf]], 0.78);
+    if (!op(x - 1, y)) quad([[x0, y0, -zf], [x0, y0, zf], [x0, y1, zf], [x0, y1, -zf]], 0.7);
+    if (!op(x + 1, y)) quad([[x1, y0, zf], [x1, y0, -zf], [x1, y1, -zf], [x1, y1, zf]], 0.7);
+    if (!op(x, y - 1)) quad([[x0, y1, zf], [x1, y1, zf], [x1, y1, -zf], [x0, y1, -zf]], 0.9);
+    if (!op(x, y + 1)) quad([[x0, y0, -zf], [x1, y0, -zf], [x1, y0, zf], [x0, y0, zf]], 0.6);
+  }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true }));
+}
+let manoCambio = 0, brazoActual = null;
 function pintarMano() {
-  const s = enMano(); const it = s ? s.it : null; if (it === manoIt) return; manoIt = it;
+  const s = enMano(); const it = s ? s.it : null; if (it === manoIt) return; if (manoIt !== undefined) manoCambio = 1; manoIt = it;
   if (manoMesh) { manoG.remove(manoMesh); manoMesh = null; }
   manoMesh = new THREE.Group();
   const lam = o => new THREE.MeshLambertMaterial(Object.assign(o.map ? { emissive: 0xffffff, emissiveMap: o.map, emissiveIntensity: 0.5 } : { emissive: new THREE.Color(o.color).multiplyScalar(0.5) }, o));
-  if (it === null) {
-    // brazo que sale de la esquina de abajo a la derecha (piel + manga)
-    const brazo = new THREE.Group();
-    const piel = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.17, 0.62), lam({ color: 0xd9a77a })); piel.position.z = -0.31;
-    const manga = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.19, 0.3), lam({ color: 0x1fb8d6 })); manga.position.z = 0.02;
-    brazo.add(piel, manga); brazo.position.set(0.36, -0.42, -0.22); brazo.rotation.set(0.12, 0.32, 0.05); manoMesh.add(brazo);
-  } else {
-    const im = new Image(); im.src = img(it); const t = new THREE.Texture(im); im.onload = () => t.needsUpdate = true; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter;
+  // brazo que sale de la esquina de abajo a la derecha (piel + manga); siempre visible, sujetando lo que lleves
+  const brazo = new THREE.Group();
+  const piel = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.17, 0.62), lam({ color: 0xd9a77a })); piel.position.z = -0.31;
+  const manga = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.19, 0.3), lam({ color: 0x1fb8d6 })); manga.position.z = 0.02;
+  brazo.add(piel, manga); manoMesh.add(brazo); brazoActual = brazo;
+  if (it === null) { brazo.position.set(0.36, -0.42, -0.22); brazo.rotation.set(0.12, 0.32, 0.05); }
+  else { brazo.position.set(0.56, -0.62, -0.1); brazo.rotation.set(0.32, 0.1, 0.05); }
+  if (it !== null) {
     if (typeof it === 'number' && !BLOQ[it].cruz) {
+      // bloque: cubito pequeño girado 45° encima de la mano
       const b = BLOQ[it], tx = n => { const t2 = new THREE.CanvasTexture(texLienzo(n)); t2.magFilter = t2.minFilter = THREE.NearestFilter; return t2; };
-      const caras = b.tex ? [1, 1, 0, 2, 1, 1].map(k => lam({ map: tx(b.tex[k] || b.tex[0]) })) : lam({ map: t });
-      const cubo = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.34 * (b.alto || 1), 0.34), caras); cubo.position.set(0.42, -0.4, -0.62); cubo.rotation.set(0.12, 0.78, 0); manoMesh.add(cubo);
+      const k = [1, 0.62, 1, 0.5, 0.81, 0.62];
+      const caras = b.tex ? [1, 1, 0, 2, 1, 1].map((n, i) => new THREE.MeshBasicMaterial({ map: tx(b.tex[n] || b.tex[0]), color: new THREE.Color(k[i], k[i], k[i]), transparent: !!b.transp, alphaTest: 0.3 })) : new THREE.MeshBasicMaterial({ color: 0x888888 });
+      const al = b.alto || 1, cubo = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2 * al, 0.2), caras);
+      cubo.position.set(0.4, -0.3 + 0.1 * al, -0.68); cubo.rotation.set(0.1, 0.785, 0); manoMesh.add(cubo);
     } else {
-      const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42), lam({ map: t, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide }));
-      pl.position.set(0.4, -0.3, -0.62); pl.rotation.set(0.1, -1.05, 0.15); manoMesh.add(pl);
+      const n = typeof it === 'number' ? BLOQ[it].tex[0] : OBJ[it].tex;
+      const pieza = extruir(texLienzo(n)), o = typeof it === 'string' ? OBJ[it] : null;
+      const herr = o && (o.herr || o.arma);
+      pieza.scale.setScalar(herr ? 0.42 : 0.28);
+      if (herr) { pieza.position.set(0.44, -0.22, -0.7); pieza.rotation.set(0.05, -1.15, 0.38); }
+      else { pieza.position.set(0.42, -0.27, -0.68); pieza.rotation.set(0, -0.75, 0.05); }
+      manoMesh.add(pieza);
     }
   }
-  manoMesh.traverse(m => { if (m.material) { (Array.isArray(m.material) ? m.material : [m.material]).forEach(x => { x.depthTest = false; }); m.renderOrder = 50; } });
+  manoMesh.traverse(m => { if (m.material) { (Array.isArray(m.material) ? m.material : [m.material]).forEach(x => { x.depthTest = false; x.depthWrite = false; x.transparent = true; }); let p = m, enBrazo = false; while (p) { if (p === brazoActual) enBrazo = true; p = p.parent; } m.renderOrder = enBrazo ? 50 : 51; } });
   manoG.add(manoMesh);
 }
 
@@ -415,8 +459,9 @@ function camaraJug(dt) {
   // balanceo al andar (arco) y golpe (sube hacia el centro y baja)
   fasePaso += dt * Math.min(mov, 6) * 1.9; const k = jug.suelo && !jug.volando ? Math.min(1, mov / 4.3) : 0; ampPaso += (k - ampPaso) * Math.min(1, dt * 8);
   const sw = balanceo > 0 ? Math.sin((1 - balanceo) * Math.PI) : 0, sw2 = balanceo > 0 ? Math.sin(Math.sqrt(1 - balanceo) * Math.PI) : 0;
+  manoCambio = Math.max(0, manoCambio - dt * 5);
   manoG.position.set(Math.sin(fasePaso) * 0.035 * ampPaso - sw2 * 0.16, -Math.abs(Math.cos(fasePaso)) * 0.03 * ampPaso + sw2 * 0.08 - sw * 0.06, -sw * 0.12);
-  manoG.rotation.set(-sw * 0.75, sw2 * 0.45, sw * 0.25);
+  manoG.rotation.set(-sw * 0.75, sw2 * 0.45, sw * 0.25); manoG.position.y -= Math.sin(manoCambio * Math.PI / 2) * 0.35;
   if (comiendo) { manoG.position.x -= 0.22; manoG.position.y += 0.12 + Math.sin(performance.now() / 45) * 0.012; manoG.rotation.y += 0.5; }
 }
 
@@ -514,7 +559,7 @@ function abrirInv(s, ck) {
 }
 function cerrarInv() { devolverRejilla(); invAbierto = false; $('inv').classList.add('oculto'); if (elegido >= 0) elegido = -1; pintarBarra(); capturar(); }
 $('cerrarInv').onclick = cerrarInv;
-$('pestanas').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; pestana = b.dataset.p; pintarInv(); });
+$('pestanas').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !b.dataset.p) return; pestana = b.dataset.p; pintarInv(); });
 function combustible() { return cuantos('carbon') * 8 + cuantos(B.TRONCO) * 3 + cuantos(B.TABLONES) * 1; }
 function puedeHacer(rc) { const [, , ing, sit] = rc; if (sit === 'mesa' && sitio !== 'mesa' && sitio !== 'horno' && !cerca(B.MESA)) return false; if (sit === 'horno' && sitio !== 'horno' && !cerca(B.HORNO)) return false; for (const it in ing) { const id = isNaN(it) ? it : +it; if (cuantos(id) < ing[it]) return false; } if (sit === 'horno' && (mundo.fuego || 0) <= 0 && combustible() <= 0 && modo !== 'creativo') return false; return true; }
 // el horno tarda 10 s por pieza, como en el juego clásico; sigue cociendo aunque cierres el inventario
@@ -542,10 +587,10 @@ function recetaRejilla() {
   const tam = tamRej();
   return RECETAS.findIndex(([, , ing, sit]) => { if (sit === 'horno' || (sit === 'mesa' && tam < 3)) return false; const ks = Object.keys(ing); if (ks.length !== Object.keys(cuenta).length) return false; return ks.every(k => cuenta[k] === ing[k]); });
 }
-function llenarRejilla(n) {
+function llenarRejilla(n, callado) {
   const [, , ing, sit] = RECETAS[n]; devolverRejilla();
   if (sit === 'mesa' && tamRej() < 3) { aviso('Esta receta necesita una mesa de trabajo'); return; }
-  for (const it in ing) { const id = isNaN(it) ? it : +it; if (cuantos(id) < ing[it]) { S.dano(); aviso('Te falta: ' + nombreDe(id)); pintarInv(); return; } }
+  for (const it in ing) { const id = isNaN(it) ? it : +it; if (cuantos(id) < ing[it]) { if (!callado) { S.dano(); aviso('Te falta: ' + nombreDe(id)); } pintarInv(); return; } }
   const celdas = tamRej() === 3 ? [0, 1, 2, 3, 4, 5, 6, 7, 8] : [0, 1, 3, 4]; const unidades = Object.values(ing).reduce((a, b) => a + b, 0); let c = 0;
   for (const it in ing) { const id = isNaN(it) ? it : +it; if (unidades <= celdas.length) for (let k = 0; k < ing[it]; k++) { quitar(id, 1); rejFab[celdas[c++]] = { it: id, n: 1 }; } else { quitar(id, ing[it]); rejFab[celdas[c++]] = { it: id, n: ing[it] }; } }
   S.coger(); pintarInv(); pintarBarra();
@@ -564,21 +609,48 @@ function pintarRejilla() {
   if (n >= 0) { const [res, cant] = RECETAS[n]; r.innerHTML = `<img src="${img(res)}" alt="">${cant > 1 ? '<i>' + cant + '</i>' : ''}`; r.title = nombreDe(res); r.classList.add('listo'); }
   else { r.innerHTML = ''; r.title = ''; r.classList.remove('listo'); }
 }
-$('fabRej').addEventListener('click', e => { const r = e.target.closest('.ranura'); if (r) tocarRanura(r.dataset.i); });
-$('fabRes').addEventListener('click', cogerResultado);
+gestos($('fabRej'));
+$('fabRes').addEventListener('click', () => { if (!resLargo) cogerResultado(); resLargo = false; });
+let resLargo = false, resTm = null;
+$('fabRes').addEventListener('pointerdown', () => { resTm = setTimeout(() => { resLargo = true; const n = recetaRejilla(); if (n < 0) return; let k = 0; do { cogerResultado(); k++; } while (k < 64 && RECETAS[n][3] !== 'horno' && puedeHacer(RECETAS[n]) && (llenarRejilla(n, true), recetaRejilla() === n)); }, 500); });
+$('fabRes').addEventListener('pointerup', () => clearTimeout(resTm)); $('fabRes').addEventListener('pointerleave', () => clearTimeout(resTm));
+// ---------- libro de recetas ----------
+let libroAbierto = true, libroCat = 'todo', libroSolo = false, libroPag = 0;
+const catDe = res => { const o = typeof res === 'string' ? OBJ[res] : null; if (o && (o.herr || o.arma || res === 'flecha')) return 'herr'; if (typeof res === 'number') return 'cons'; return 'comida'; };
+function pintarLibro() {
+  if (!libroAbierto) return;
+  const q = $('libroBusca').value.trim().toLowerCase();
+  const lista = RECETAS.map((r, i) => i).filter(i => { const [res, , , sit] = RECETAS[i]; if (libroCat !== 'todo' && catDe(res) !== libroCat) return false; if (q && !nombreDe(res).toLowerCase().includes(q)) return false; if (libroSolo && !puedeHacer(RECETAS[i])) return false; return true; })
+    .sort((a, b) => (puedeHacer(RECETAS[b]) ? 1 : 0) - (puedeHacer(RECETAS[a]) ? 1 : 0));
+  const porPag = innerWidth <= 760 ? 16 : 20, pags = Math.max(1, Math.ceil(lista.length / porPag)); libroPag = Math.min(libroPag, pags - 1);
+  $('libroRej').innerHTML = lista.slice(libroPag * porPag, libroPag * porPag + porPag).map(i => { const [res, cant, , sit] = RECETAS[i]; return `<div class="ranura${puedeHacer(RECETAS[i]) ? '' : ' falta'}${sit ? ' ' + sit : ''}" data-r="${i}" title="${nombreDe(res)}${sit ? ' (' + sit + ')' : ''}"><img src="${img(res)}" alt="">${cant > 1 ? '<i>' + cant + '</i>' : ''}</div>`; }).join('');
+  $('libroNum').textContent = (libroPag + 1) + '/' + pags;
+  document.querySelectorAll('#libroPest button').forEach(b => b.classList.toggle('sel', b.dataset.c === libroCat));
+  $('libroSolo').classList.toggle('on', libroSolo); $('libroSolo').textContent = libroSolo ? 'PUEDO HACER' : 'TODO';
+}
+$('libroRej').addEventListener('click', e => { const r = e.target.closest('.ranura'); if (!r) return; const n = +r.dataset.r, sit = RECETAS[n][3];
+  if (sit === 'horno') { if (sitio !== 'horno' && !cerca(B.HORNO)) { aviso('Esto se hace en un horno'); S.dano(); return; } fabricar(n); return; }
+  llenarRejilla(n); });
+$('libroPest').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; libroCat = b.dataset.c; libroPag = 0; pintarLibro(); });
+$('libroBusca').addEventListener('input', () => { libroPag = 0; pintarLibro(); });
+$('libroBusca').addEventListener('keydown', e => e.stopPropagation());
+$('libroSolo').onclick = () => { libroSolo = !libroSolo; libroPag = 0; pintarLibro(); };
+$('libroAnt').onclick = () => { libroPag = Math.max(0, libroPag - 1); pintarLibro(); };
+$('libroSig').onclick = () => { libroPag++; pintarLibro(); };
+$('botLibro').onclick = () => { libroAbierto = !libroAbierto; pintarInv(); };
+// muñeco del jugador (pixel art propio)
+(() => { const g = $('muneco').getContext('2d'); const r = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+  r('#15121c', 11, 3, 18, 7); r('#ff2bd6', 23, 3, 4, 3); r('#e0b088', 12, 8, 16, 12); r('#15121c', 12, 8, 3, 5); r('#15121c', 25, 8, 3, 3); r('#fff', 15, 12, 3, 2); r('#fff', 22, 12, 3, 2); r('#7a3cff', 16, 12, 2, 2); r('#7a3cff', 23, 12, 2, 2); r('#b5735a', 18, 16, 4, 1);
+  r('#1fb8d6', 12, 20, 16, 18); r('#14141e', 18, 20, 4, 18); r('#ff2bd6', 12, 30, 16, 2); r('#1fb8d6', 6, 20, 6, 10); r('#1fb8d6', 28, 20, 6, 10); r('#e0b088', 6, 30, 6, 8); r('#e0b088', 28, 30, 6, 8);
+  r('#26262e', 12, 38, 16, 18); r('#1a1a20', 19, 40, 2, 16); r('#f0f0f0', 12, 56, 7, 4); r('#f0f0f0', 21, 56, 7, 4); })();
 function pintarInv() {
   document.querySelectorAll('#pestanas button').forEach(b => b.classList.toggle('sel', b.dataset.p === pestana));
-  $('panelFab').classList.toggle('oculto', pestana !== 'fab'); $('panelCrea').classList.toggle('oculto', pestana !== 'crea'); $('panelCofre').classList.toggle('oculto', pestana !== 'cofre');
+  $('panelFab').classList.toggle('oculto', pestana !== 'fab'); $('libro').classList.toggle('oculto', pestana !== 'fab' || !libroAbierto); $('botLibro').classList.toggle('on', libroAbierto); $('panelCrea').classList.toggle('oculto', pestana !== 'crea'); $('panelCofre').classList.toggle('oculto', pestana !== 'cofre');
   if (pestana === 'fab') {
     $('fabZona').classList.toggle('oculto', sitio === 'horno'); if (sitio !== 'horno') pintarRejilla();
     const hayMesa = sitio === 'mesa' || sitio === 'horno' || cerca(B.MESA), hayHorno = sitio === 'horno' || cerca(B.HORNO);
-    $('sitioFab').innerHTML = `Fabricando ${hayHorno ? 'junto al <b>horno</b> y la mesa' : hayMesa ? 'en la <b>mesa de trabajo</b>' : 'con las manos (ponte cerca de una <b>mesa de trabajo</b> para la rejilla de 3×3)'}${hayHorno ? ` · combustible: ${(mundo.fuego || 0) + combustible()}` : ''}`;
-    const orden = RECETAS.map((r, i) => [r, i]).sort((a, b) => (puedeHacer(b[0]) ? 1 : 0) - (puedeHacer(a[0]) ? 1 : 0));
-    $('recetas').innerHTML = orden.map(([[res, cant, ing, sit], i]) => {
-      const ok = puedeHacer(RECETAS[i]);
-      const ings = Object.entries(ing).map(([it, n]) => { const id = isNaN(it) ? it : +it; return `<img src="${img(id)}" alt="">${n}`; }).join(' + ');
-      return `<div class="receta${ok ? '' : ' no'}" data-r="${i}"><img src="${img(res)}" alt=""><b>${nombreDe(res)}${cant > 1 ? ' ×' + cant : ''}</b><small>${ings}</small>${sit ? `<em>${sit === 'mesa' ? 'mesa' : 'horno'}</em>` : ''}</div>`;
-    }).join('');
+    $('sitioFab').innerHTML = hayHorno ? `Junto al <b>horno</b> · combustible: ${(mundo.fuego || 0) + combustible()}` : hayMesa ? '' : '<small>Ponte junto a una <b>mesa de trabajo</b> para la rejilla de 3×3</small>';
+    pintarLibro();
   } else if (pestana === 'crea') {
     const todos = [...BLOQ.filter(b => b && b.id && b.id !== B.PORTAL && !b.liquido).map(b => b.id), ...Object.keys(OBJ)];
     $('paleta').innerHTML = todos.map(it => `<div class="ranura" data-c="${it}" title="${nombreDe(it)}"><img src="${img(it)}" alt=""></div>`).join('');
@@ -587,7 +659,6 @@ function pintarInv() {
   }
   let h = ''; for (let i = 9; i < 36; i++) h += htmlRanura(jug.inv[i], i, elegido === i); for (let i = 0; i < 9; i++) h += htmlRanura(jug.inv[i], i, elegido === i || (elegido < 0 && i === jug.sel)); $('invRej').innerHTML = h;
 }
-$('recetas').addEventListener('click', e => { const r = e.target.closest('.receta'); if (!r) return; const n = +r.dataset.r; if (RECETAS[n][3] === 'horno' || sitio === 'horno') fabricar(n); else llenarRejilla(n); });
 $('paleta').addEventListener('click', e => { const r = e.target.closest('.ranura'); if (!r) return; const it = isNaN(r.dataset.c) ? r.dataset.c : +r.dataset.c; let i = jug.inv.findIndex((s, j) => j < 9 && !s); if (i < 0) i = jug.sel; jug.inv[i] = { it, n: maxPila(it) }; if (OBJ[it] && OBJ[it].dur) jug.inv[i].dur = OBJ[it].dur; S.coger(); pintarInv(); pintarBarra(); });
 function ranuraDe(ref) { if (typeof ref === 'string' && ref[0] === 'g') return [rejFab, +ref.slice(1)]; if (typeof ref === 'string' && ref[0] === 'c') return [mundo.cofres[cofreKey], +ref.slice(1)]; return [jug.inv, +ref]; }
 function tocarRanura(ref) {
@@ -599,8 +670,32 @@ function tocarRanura(ref) {
   else [a[i], b[j]] = [b[j], a[i]];
   elegido = -1; S.coger(); pintarInv(); pintarBarra();
 }
-$('invRej').addEventListener('click', e => { const r = e.target.closest('.ranura'); if (r) tocarRanura(+r.dataset.i); });
-$('cofreRej').addEventListener('click', e => { const r = e.target.closest('.ranura'); if (r) tocarRanura(r.dataset.i); });
+// ---------- gestos en las casillas: toque = elegir/mover · doble toque = juntar todos los iguales · mantener = partir a la mitad ----------
+let ultToque = { ref: null, t: 0 }, pulsado = null;
+function refDe(r) { const v = r.dataset.i; return /^[gc]/.test(v) ? v : +v; }
+function gestos(el) {
+  el.addEventListener('pointerdown', e => { const r = e.target.closest('.ranura'); if (!r) return; const ref = refDe(r); pulsado = { ref, largo: false, tm: setTimeout(() => { pulsado.largo = true; partir(ref); }, 450) }; });
+  el.addEventListener('pointerup', e => { if (!pulsado) return; clearTimeout(pulsado.tm); const p = pulsado; pulsado = null; if (p.largo) return; const r = e.target.closest('.ranura'); if (!r || refDe(r) !== p.ref) return;
+    const t = performance.now(); if (ultToque.ref === p.ref && t - ultToque.t < 380) { ultToque.ref = null; juntar(p.ref); return; } ultToque = { ref: p.ref, t }; tocarRanura(p.ref); });
+  el.addEventListener('pointerleave', () => { if (pulsado) { clearTimeout(pulsado.tm); pulsado = null; } });
+  el.addEventListener('contextmenu', e => e.preventDefault());
+}
+gestos($('invRej')); gestos($('cofreRej'));
+function juntar(ref) {
+  const [arr, i] = ranuraDe(ref), st = arr[i]; elegido = -1; if (!st || st.dur !== undefined) { pintarInv(); return; }
+  const max = maxPila(st.it), fuentes = [jug.inv]; if (sitio === 'cofre' && mundo.cofres[cofreKey]) fuentes.push(mundo.cofres[cofreKey]);
+  for (const f of fuentes) for (let j = 0; j < f.length && st.n < max; j++) { const o = f[j]; if (!o || o === st || o.it !== st.it) continue; const m = Math.min(o.n, max - st.n); st.n += m; o.n -= m; if (!o.n) f[j] = null; }
+  S.coger(); pintarInv(); pintarBarra();
+}
+function partir(ref) {
+  const [arr, i] = ranuraDe(ref), st = arr[i]; if (!st || st.n < 2) return;
+  let dest = -1, dref = null;
+  if (typeof ref === 'string' && ref[0] === 'c') { dest = arr.findIndex(x => !x); dref = 'c' + dest; }
+  else { for (const j of [...Array(27).keys()].map(k => k + 9).concat([...Array(9).keys()])) if (!jug.inv[j]) { dest = j; break; } dref = dest; }
+  if (dest < 0) { aviso('No hay sitio libre para partir'); return; }
+  const mitad = Math.floor(st.n / 2); st.n -= mitad; const [darr] = ranuraDe(dref); darr[dest] = { it: st.it, n: mitad };
+  elegido = dref; S.coger(); pintarInv(); pintarBarra(); aviso('Partido: toca dónde dejar la mitad');
+}
 $('tirar').onclick = () => { if (elegido === -1) { aviso('Toca primero una casilla'); return; } const [a, i] = ranuraDe(elegido); const s = a[i]; if (s) { const d = new THREE.Vector3(0, 0, -1).applyQuaternion(camara.quaternion).multiplyScalar(4); E.soltar(s.it, s.n, camara.position.x, camara.position.y - 0.3, camara.position.z, d).edad = -1.5; a[i] = null; } elegido = -1; pintarInv(); pintarBarra(); };
 
 // ================= pausa, ajustes =================
@@ -628,7 +723,7 @@ async function cambiarDim(d, sinGuardar, posFija) {
   DIM = d; mundo.dim = d; quitarTodas(); datos.clear(); pedidos.clear(); E.limpiarEntes(); E.quitarJefe();
   cambios = new Map(); const g = invitado ? RED.cambiosDe(d) : await A.cargarCambios(mundo.id, d); for (const key in g) cambios.set(key, new Map(g[key]));
   iniciarWorker(cambios);
-  if (d === 1) { jug.pos.set(0.5, 64, 52.5); jug.yaw = 0; if (mundo.jefeVivo !== false) E.crearJefe(true); $('jefeBarra').classList.toggle('oculto', mundo.jefeVivo === false); }
+  if (d === 1) { jug.pos.set(100.5, 49, 0.5); jug.yaw = Math.PI / 2; if (mundo.jefeVivo !== false) E.crearJefe(true); $('jefeBarra').classList.toggle('oculto', mundo.jefeVivo === false); }
   else { $('jefeBarra').classList.add('oculto'); ponerEnSpawn(); }
   if (posFija) jug.pos.set(...posFija);
   jug.vel.set(0, 0, 0); jug.caida = 0;
@@ -681,10 +776,15 @@ function dormir(r) {
 }
 function jefeVencido() {
   mundo.jefeVivo = false; $('jefeBarra').classList.add('oculto');
-  // portal de vuelta en el centro de la isla
-  let top = 60; for (let y = 100; y > 40; y--) if (get(0, y, 0) > 0) { top = y; break; }
-  for (let x = -2; x <= 2; x++) for (let z = -2; z <= 2; z++) { const borde = Math.abs(x) === 2 || Math.abs(z) === 2; set(x, top, z, borde ? B.OBSIDIANA : B.PORTAL); }
-  set(0, top + 1, 0, B.LAMPARA);
+  // portal de salida dentro del cuenco de la fuente, 'huevo' de neón encima de la columna la primera vez
+  for (let x = -3; x <= 3; x++) for (let z = -3; z <= 3; z++) { const r = Math.hypot(x, z); if (r <= 2.5 && r > 0.5) set(x, 59, z, B.PORTAL); }
+  if (!mundo.pasarelas) set(0, 63, 0, B.LAMPARA);
+  // una pasarela nueva en el anillo de radio 96 (y 75) por cada victoria, hasta 20
+  const kk = mundo.pasarelas = (mundo.pasarelas || 0) + 1;
+  if (kk <= 20) { const ang = Math.PI * ((kk * 7) % 20) / 10, gx = Math.floor(96 * Math.cos(ang)), gz = Math.floor(96 * Math.sin(ang));
+    setLejos(gx, 75, gz, B.PORTAL); setLejos(gx, 74, gz, B.LECHO); setLejos(gx, 76, gz, B.LECHO);
+    for (const [ox, oz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { setLejos(gx + ox, 74, gz + oz, B.LECHO); setLejos(gx + ox, 76, gz + oz, B.LECHO); }
+    aviso('Se ha abierto una pasarela en el borde de la isla'); }
   E.soltar('escama', 1, jug.pos.x, jug.pos.y + 1, jug.pos.z);
   S.nivel(); soltarPuntero(); $('victoria').classList.remove('oculto'); guardar();
   RED.enviarJefe();
@@ -710,7 +810,7 @@ setInterval(() => { if (jugando) guardar(); }, 15000);
 // ================= arrancar un mundo =================
 function buscarSpawn() {
   semillaGen(mundo.semilla);
-  for (let r = 0; r < 400; r += 8) for (let a = 0; a < 8; a++) { const x = Math.round(Math.cos(a / 8 * 6.28) * r), z = Math.round(Math.sin(a / 8 * 6.28) * r); const [h, bio] = columna(x, z); if (h >= MAR + 1 && (bio === 2 || bio === 3) && h < 80) return [x, h + 1, z]; }
+  for (let r = 0; r < 400; r += 8) for (let a = 0; a < 8; a++) { const x = Math.round(Math.cos(a / 8 * 6.28) * r), z = Math.round(Math.sin(a / 8 * 6.28) * r); const [h, bio] = columna(x, z); if (h >= MAR + 1 && bio === 3 && h < 80) return [x, h + 1, z]; }
   for (let r = 0; r < 400; r += 8) for (let a = 0; a < 8; a++) { const x = Math.round(Math.cos(a / 8 * 6.28) * r), z = Math.round(Math.sin(a / 8 * 6.28) * r); const [h, bio] = columna(x, z); if (h >= MAR + 1 && bio !== 0 && h < 90) return [x, h + 1, z]; }
   return [0, 80, 0];
 }
@@ -819,7 +919,7 @@ const solLuz = new THREE.DirectionalLight(0xffffff, 0.6); solLuz.position.set(0.
 function luces(dia) { hemi.intensity = 0.35 + dia * 0.75; solLuz.intensity = dia * 0.6; }
 function U_lejos() { U.uLejos.value = ajustes.dist * CS * 0.95; camara.far = ajustes.dist * CS + 60; }
 
-window.NM = { jug, get, set, E, cambiarDim, fabricar, RECETAS, B, get hora() { return hora; }, set hora(v) { hora = v; }, get modo() { return modo; }, abrirInv, usar };
+window.NM = { jug, get, set, E, cambiarDim, fabricar, RECETAS, B, get hora() { return hora; }, set hora(v) { hora = v; }, get modo() { return modo; }, abrirInv, usar, datos };
 // ================= inicio =================
 try {
   iniciarMotor();

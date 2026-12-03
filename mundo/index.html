@@ -137,6 +137,31 @@ input.txt{font:600 16px system-ui;padding:11px 12px;border-radius:10px;border:1p
 @media (max-height:820px){#fabRej.r2{grid-template-columns:repeat(2,40px)}#fabRej.r3{grid-template-columns:repeat(3,40px)}.recetas{max-height:18vh}}
 #barras img,#burbujas img{width:20px;height:20px}
 @media (max-height:820px){#barras img,#burbujas img{width:17px;height:17px}}
+
+/* inventario estilo clásico con libro de recetas */
+#invMarco{display:flex;gap:6px;align-items:stretch;margin:auto 0;max-width:98vw}
+#inv #invCaja{width:min(470px,96vw)}
+#inv #libro{width:min(300px,44vw);position:relative;padding:10px 10px 10px 10px}
+#libroPest{position:absolute;left:-44px;top:14px;display:flex;flex-direction:column;gap:4px}
+#libroPest button{width:42px;height:38px;background:#8b8b8b;color:#fff;font:700 18px system-ui;border:2px solid;border-color:#fff #373737 #373737 #fff;cursor:pointer;border-right:none}
+#libroPest button.sel{background:#c6c6c6;color:#3f3f3f;width:46px}
+.libroArriba{gap:6px}#libroBusca{flex:1;min-width:0;background:#000;color:#fff;border:2px solid #a0a0a0;padding:6px;font:14px ui-monospace,monospace}
+#libroSolo{white-space:nowrap}#libroSolo.on{background:#3a8a3a;color:#fff}
+#libroRej{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:8px 0}
+#libroRej .ranura{width:auto;aspect-ratio:1;height:auto}
+#libroRej .ranura.falta{background:#b44a4a!important}
+#libroRej .ranura.mesa::after{content:'';position:absolute;right:2px;top:2px;width:6px;height:6px;background:#7a5633;outline:1px solid #000}
+#libroRej .ranura.horno::after{content:'';position:absolute;right:2px;top:2px;width:6px;height:6px;background:#ff8a2a;outline:1px solid #000}
+.libroPag{justify-content:center;gap:10px;color:#3f3f3f;font:700 14px ui-monospace,monospace}
+#arribaInv{display:flex;gap:14px;align-items:center;justify-content:center}
+#muneco{width:60px;height:96px;background:#000;border:2px solid;border-color:#373737 #fff #fff #373737;image-rendering:pixelated}
+#fabZona{position:relative}
+#botLibro{position:static;display:block;margin:6px 0 0 0;width:34px;height:30px;border:2px solid;border-color:#fff #373737 #373737 #fff;background:#3f9a3f url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Crect x='1' y='1' width='6' height='6' fill='%23714c2a'/%3E%3Crect x='2' y='2' width='4' height='4' fill='%23e8e0c8'/%3E%3Crect x='4' y='2' width='1' height='4' fill='%23714c2a'/%3E%3C/svg%3E") center/22px no-repeat;cursor:pointer;image-rendering:pixelated}
+#botLibro.on{background-color:#7fd07f}
+#invRej .ranura:nth-child(n+28){margin-top:8px}
+.invAbajo{justify-content:space-between;align-items:center;gap:8px}.invAbajo small{opacity:.7;font-size:11px}
+.cerrarX{flex:0 0 44px!important}
+@media (max-width:760px){#invMarco{flex-direction:column}#inv #libro{width:auto}#libroPest{position:static;flex-direction:row}#libroPest button{border-right:2px solid #373737;width:auto;flex:1}#libroRej{grid-template-columns:repeat(8,1fr)}}
 </style>
 <script src="../comun/edad.js" defer></script>
 <script async src="../comun/three/es-module-shims.js"></script>
@@ -199,15 +224,22 @@ input.txt{font:600 16px system-ui;padding:11px 12px;border-radius:10px;border:1p
 <div id="cargando" class="oculto"><h1 class="logo" style="font-size:34px">NEON<span>MUNDO</span></h1><div class="barra"><b id="cargaBarra"></b></div><div class="sub" id="cargaTxt">Generando el mundo…</div></div>
 
 <div id="inv" class="capa oculto">
-  <div class="caja">
-    <div class="pestanas" id="pestanas"><button data-p="fab" class="sel">⚒ FABRICAR</button><button data-p="crea" id="pestCrea">✦ CREATIVO</button><button data-p="cofre" id="pestCofre" class="oculto">▣ COFRE</button></div>
-    <div id="panelFab"><div id="fabZona"><div id="fabTit"></div><div id="fabFila"><div id="fabRej"></div><div id="fabFlecha"></div><div id="fabRes" class="ranura"></div></div></div><div class="sub" id="sitioFab" style="text-align:left;margin:6px 0"></div><div class="recetas" id="recetas"></div></div>
+ <div id="invMarco">
+  <div id="libro" class="caja oculto">
+    <div id="libroPest"><button data-c="todo" class="sel" title="Todo">◉</button><button data-c="herr" title="Herramientas y armas">⛏</button><button data-c="cons" title="Construcción">▦</button><button data-c="comida" title="Comida y varios">●</button></div>
+    <div class="fila libroArriba"><input id="libroBusca" class="txt" placeholder="Buscar…" autocomplete="off"><button id="libroSolo" class="boton peq" title="Solo lo que puedes fabricar">TODO</button></div>
+    <div id="libroRej"></div>
+    <div class="fila libroPag"><button id="libroAnt" class="boton peq">◀</button><span id="libroNum">1/1</span><button id="libroSig" class="boton peq">▶</button></div>
+  </div>
+  <div class="caja" id="invCaja">
+    <div class="pestanas" id="pestanas"><button data-p="fab" class="sel">⚒ INVENTARIO</button><button data-p="crea" id="pestCrea">✦ CREATIVO</button><button data-p="cofre" id="pestCofre" class="oculto">▣ COFRE</button><button id="cerrarInv" class="cerrarX" title="Cerrar">✕</button></div>
+    <div id="panelFab"><div id="arribaInv"><canvas id="muneco" width="40" height="64"></canvas><div id="fabZona"><div id="fabTit"></div><div id="fabFila"><div id="fabRej"></div><div id="fabFlecha"></div><div id="fabRes" class="ranura"></div></div><button id="botLibro" title="Libro de recetas"></button></div></div><div class="sub" id="sitioFab"></div></div>
     <div id="panelCrea" class="oculto"><div class="paleta" id="paleta"></div></div>
     <div id="panelCofre" class="oculto"><div class="rejilla" id="cofreRej"></div></div>
-    <h3>INVENTARIO <small style="opacity:.6;font-weight:400;letter-spacing:0">· toca una casilla y luego otra para moverlas</small></h3>
     <div class="rejilla" id="invRej"></div>
-    <div class="fila" style="justify-content:space-between"><button class="boton peq rojo" id="tirar">TIRAR LO ELEGIDO</button><button class="boton peq" id="cerrarInv">CERRAR</button></div>
+    <div class="fila invAbajo"><button class="boton peq rojo" id="tirar">TIRAR</button><small>doble toque: juntar · mantener: partir a la mitad</small></div>
   </div>
+ </div>
 </div>
 
 <div id="pausa" class="capa oculto">
