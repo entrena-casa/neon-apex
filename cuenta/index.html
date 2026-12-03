@@ -74,11 +74,11 @@
           <div class="err" id="uErr"></div><button class="btn gold full">CREAR CUENTA</button>
         </form></div>
       <div class="card2" style="--acc:var(--gold)"><h3>RESUMEN</h3><div id="adStats" class="muted"></div></div>
-      <div class="card2" style="--acc:var(--gold);grid-column:1/-1"><h3>🤖 CLAUDE (SOLO ADMINS)</h3>
-        <p class="muted" style="margin-bottom:8px">Pídele cambios en los juegos y la web. Trabaja en tu PC, <b>encerrado</b>: solo ve Neon Arcade, nada de Fidemia. Para publicar, pídele «publica».</p>
-        <div id="clEstado" class="muted" style="font-size:12px;margin-bottom:8px"></div>
+      <div class="card2" style="--acc:var(--gold);grid-column:1/-1"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px"><h3 style="flex:1;margin:0">🤖 HABLAR CON CLAUDE</h3><span id="clChip" style="font:700 12px system-ui,sans-serif;padding:4px 10px;border-radius:999px;border:1px solid #555">Comprobando…</span><button type="button" class="btn" id="clAbrir" hidden style="padding:6px 12px;font-size:12px">ABRIR SESIÓN</button></div>
+        <p class="muted" id="clEstado" style="margin-bottom:8px;font-size:13px"></p>
         <div id="clLog" style="max-height:52vh;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:12px;background:#05010fcc;border:1px solid #2f2058;font-family:system-ui,sans-serif;font-size:14px;line-height:1.45"></div>
-        <form id="clForm" style="display:flex;gap:8px;margin-top:10px"><textarea id="clTxt" rows="2" placeholder="Ej.: haz que en Rompebloques la bola vaya más rápida y publica" style="flex:1;resize:vertical;min-height:46px;padding:10px;border-radius:10px;background:#0d0524;color:#fff;border:1.5px solid #3b2a6a;font:15px system-ui,sans-serif"></textarea><button class="btn gold" id="clGo">ENVIAR ▸</button></form></div>
+        <form id="clForm" style="display:flex;gap:8px;margin-top:10px"><textarea id="clTxt" rows="2" placeholder="Ej.: haz que en Rompebloques la bola vaya más rápida y publica" style="flex:1;resize:vertical;min-height:46px;padding:10px;border-radius:10px;background:#0d0524;color:#fff;border:1.5px solid #3b2a6a;font:15px system-ui,sans-serif"></textarea><button class="btn gold" id="clGo">ENVIAR ▸</button></form>
+        <div style="display:flex;align-items:center;gap:8px;margin-top:8px"><span class="muted" style="flex:1;font-size:12px">Intro envía · Mayús+Intro salto de línea. No gasta API: habla con la sesión de Claude Code abierta en tu PC (encerrada: solo ve Neon Arcade, nada de Fidemia).</span><button type="button" class="btn" id="clBorrar" style="padding:6px 12px;font-size:12px">BORRAR CONVERSACIÓN</button></div></div>
 
     </div>
     <div class="card2" style="--acc:var(--gold)"><h3>CUENTAS</h3><div style="overflow-x:auto"><table><thead><tr><th>JUGADOR</th><th class="hideM">ÚLTIMA VEZ</th><th class="hideM">MUNDOS</th><th></th></tr></thead><tbody id="uList"></tbody></table></div></div>
@@ -174,17 +174,35 @@ $('fUser').onsubmit = async e => {
     loadAdmin();
   } catch (er) { $('uErr').textContent = er.message; }
 };
-// ---- chat con Claude (lo atiende el agente del PC) ----
-var clT = 0, clN = "";
+// ---- chat con Claude: lo atiende una sesión de Claude Code abierta en el PC (como en Fidemia) ----
+var clT = 0, clN = "", clAbriendo = 0;
+const hora = ms => new Date(ms).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
 async function loadClaude() {
   if (document.hidden) return;
   let r; try { r = await C.call('/claude'); } catch (e) { $('clEstado').textContent = '⚠ ' + e.message; return; }
-  const vivo = r.ahora - r.agente < 30e3;
-  $('clEstado').innerHTML = vivo ? '<span style="color:var(--green)">● Claude conectado (tu PC está encendido)</span>' : '<span style="color:var(--red)">● Claude desconectado: enciende el PC (y el servicio neon-agente)</span>';
-  const html = r.items.map(m => `<div style="align-self:flex-end;max-width:85%;background:#2a1557;padding:8px 12px;border-radius:12px 12px 2px 12px;white-space:pre-wrap">${esc(m.texto)}</div>` +
-    `<div style="align-self:flex-start;max-width:92%;background:#101a2e;border:1px solid #20e3ff33;padding:8px 12px;border-radius:12px 12px 12px 2px;white-space:pre-wrap">${m.estado === 'nuevo' ? '<i class="muted">⏳ en cola…</i>' : esc(m.respuesta || '…')}${m.estado === 'trabajando' ? ' <i class="muted">✍ trabajando</i>' : ''}</div>`).join('') || '<div class="muted">Aún no hay mensajes.</div>';
+  const trabajando = r.items.some(m => m.estado === 'trabajando');
+  const vivo = r.ahora - r.agente < 30e3 || trabajando, puedeAbrir = r.ahora - r.lanzador < 30e3;
+  if (clAbriendo && (vivo || Date.now() - clAbriendo > 90e3)) clAbriendo = 0;
+  const ch = $('clChip'); ch.textContent = vivo ? '● Con línea' : '● Sin línea';
+  ch.style.color = ch.style.borderColor = vivo ? 'var(--green)' : 'var(--red)';
+  const ab = $('clAbrir'); ab.hidden = !puedeAbrir && vivo; ab.disabled = !puedeAbrir || !!clAbriendo;
+  ab.textContent = clAbriendo ? 'ABRIENDO…' : vivo ? 'ABRIR OTRA SESIÓN' : 'ABRIR SESIÓN';
+  ab.title = puedeAbrir ? 'Abre una terminal con Claude Code en tu PC' : 'El PC no responde: no puedo abrirla desde aquí';
+  $('clEstado').textContent = vivo ? 'Hay una sesión de Claude Code abierta escuchando.' : puedeAbrir ? 'No hay ninguna sesión escuchando, pero tu PC está encendido: pulsa «Abrir sesión» y se abre una terminal con Claude Code. Si escribes ya, el mensaje queda en cola y se lo daré en cuanto esté lista.' : 'No hay ninguna sesión escuchando y el PC no responde (apagado, sin internet o sin el servicio neon-lanzador). Puedes escribir igualmente: el mensaje queda en cola hasta que haya una sesión.';
+  const html = r.items.map(m => `<div style="align-self:flex-end;max-width:85%;background:#2a1557;padding:8px 12px;border-radius:12px 12px 2px 12px;white-space:pre-wrap">${esc(m.texto)}<small class="muted" style="display:block;font-size:11px;margin-top:3px">Tú · ${hora(m.ts)}</small></div>` +
+    (m.estado === 'nuevo' ? '' : `<div style="align-self:flex-start;max-width:92%;background:#101a2e;border:1px solid #20e3ff33;padding:8px 12px;border-radius:12px 12px 12px 2px;white-space:pre-wrap">${m.respuesta ? esc(m.respuesta) : '<i class="muted">Claude está en ello…</i>'}${m.estado === 'trabajando' && m.respuesta ? '<small class="muted" style="display:block;font-size:11px;margin-top:3px">Claude está en ello…</small>' : m.estado === 'hecho' ? '<small class="muted" style="display:block;font-size:11px;margin-top:3px">Claude</small>' : ''}</div>`)).join('')
+    + (r.items.some(m => m.estado === 'nuevo') ? `<div class="muted" style="font-size:12px">⏳ ${vivo ? 'Se lo estoy pasando a Claude…' : 'En cola hasta que haya una sesión.'}</div>` : '')
+    || '<div class="muted">Aún no hay mensajes. Escribe abajo.</div>';
   if (html !== clN) { const L = $('clLog'), abajo = L.scrollHeight - L.scrollTop - L.clientHeight < 40; L.innerHTML = clN = html; if (abajo) L.scrollTop = L.scrollHeight; }
 }
+$('clAbrir').onclick = async () => {
+  clAbriendo = Date.now(); $('clAbrir').disabled = true; $('clAbrir').textContent = 'ABRIENDO…';
+  try { await C.call('/claude/abrir', { method: 'POST', body: {} }); say('Abriendo una terminal con Claude Code en tu PC…'); } catch (er) { clAbriendo = 0; say(esc(er.message)); }
+  loadClaude();
+};
+$('clBorrar').onclick = async () => {
+  try { await C.call('/claude/borrar', { method: 'POST', body: {} }); clN = ''; await loadClaude(); } catch (er) { say(esc(er.message)); }
+};
 $('clForm').onsubmit = async e => {
   e.preventDefault(); const t = $('clTxt').value.trim(); if (!t) return;
   $('clGo').disabled = true;
