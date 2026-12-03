@@ -7,11 +7,16 @@
    Al bloquear enseña el mensaje de L1T0S XPL y, pasado MENSAJE_MS, pone el vídeo. */
 (function () {
   'use strict';
-  var EDAD_MAX = 16;          // más de 16 => bloqueo
+  var EDAD_MAX = 16;          // la regla: más de 16 fuera
+  // La IA suele echar 4-7 años de más a los adolescentes (luz mala, cámara del iPad, gorra…).
+  // Por eso solo bloquea cuando está MUY segura de que es mayor:
+  var MARGEN = 7;             // mediana > 16 + 7 = 23
+  var SUELO = 20;             // y además 3 de cada 4 lecturas > 20 (percentil 25)
   var CADA_MS = 1200;         // una lectura cada 1,2 s (iPad: 2,5 veces más despacio)
-  var LECTURAS = 7;           // mediana de las últimas 7 lecturas buenas
-  var MINIMO = 3;             // necesita al menos 3 para decidir
-  var CLARO = 30;             // 2 lecturas seguidas > 30 => adulto claro, sin esperar más
+  var LECTURAS = 15;          // ventana de las últimas 15 lecturas buenas
+  var MINIMO = 10;            // necesita al menos 10 para decidir
+  var CLARO = 38;             // 5 lecturas seguidas > 38 => adulto claro, sin esperar más
+  var CLARAS = 5;
   var FALSAS = 4;             // 4 lecturas seguidas de foto/pantalla => trampa
   var MENSAJE_MS = 7000;      // tiempo del mensaje antes del vídeo
   var BASE = document.currentScript ? document.currentScript.src.replace(/edad\.js.*$/, '') : '/comun/';
@@ -102,10 +107,11 @@
       var ok = (r.face || []).filter(function (f) {
         var w = f.box[2], h = f.box[3];
         var giro = f.rotation && f.rotation.angle ? Math.max(Math.abs(f.rotation.angle.yaw || 0), Math.abs(f.rotation.angle.pitch || 0)) : 0;
-        return f.age > 0 && (f.faceScore || f.score) >= 0.6 && w >= vw * 0.1 && w / h > 0.55 && w / h < 1.6 && giro < 0.6;
+        return f.age > 0 && (f.faceScore || f.score) >= 0.75 && w >= vw * 0.16 && w / h > 0.6 && w / h < 1.5 && giro < 0.35;
       });
       if (!ok.length) return null;
-      var f = ok.reduce(function (a, b) { return b.age > a.age ? b : a; });
+      // la cara MÁS GRANDE = la del que juega (no el padre que pasa por detrás)
+      var f = ok.reduce(function (a, b) { return b.box[2] * b.box[3] > a.box[2] * a.box[3] ? b : a; });
       var falsa = ok.some(function (x) { return (x.real != null && x.real < 0.25) && (x.live != null && x.live < 0.3); });
       if (dbg) console.log('[edad]', f.age.toFixed(1), 'real', (f.real || 0).toFixed(2), 'vivo', (f.live || 0).toFixed(2));
       return { edad: f.age, falsa: falsa };
@@ -173,9 +179,13 @@
         if (l.falsa) return;
         claras = l.edad > CLARO ? claras + 1 : 0;
         ultimas.push(l.edad); if (ultimas.length > LECTURAS) ultimas.shift();
-        var o = ultimas.slice().sort(function (a, b) { return a - b; }), med = o[Math.floor(o.length / 2)];
-        if (dbg) console.log('[edad] mediana', med.toFixed(1), 'de', o.length);
-        if (claras >= 2 || (ultimas.length >= MINIMO && med > EDAD_MAX)) bloquea(claras >= 2 ? l.edad : med);
+        var o = ultimas.slice().sort(function (a, b) { return a - b; }), med = o[Math.floor(o.length / 2)], p25 = o[Math.floor(o.length / 4)];
+        if (dbg) console.log('[edad] mediana', med.toFixed(1), 'p25', p25.toFixed(1), 'de', o.length);
+        var adulto = ultimas.length >= MINIMO && med > EDAD_MAX + MARGEN && p25 > SUELO;
+        if (claras >= CLARAS || adulto) {
+          (window.neonDiag||function(){})('edad: lecturas ' + o.map(Math.round).join(','));
+          bloquea(claras >= CLARAS ? l.edad : med);
+        }
       });
     }, IOS ? CADA_MS * 2.5 : CADA_MS);
   }
