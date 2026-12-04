@@ -1,7 +1,7 @@
 'use strict';
 
 // These are relative paths
-const RELEASE_DIR = '06ac27f939e9'; // set by build_www.sh
+const RELEASE_DIR = '249500d66b31'; // set by build_www.sh
 const PACKS_DIR = RELEASE_DIR + '/packs';
 
 // Wrap the constructor of Worker so that every worker thread
@@ -1022,8 +1022,89 @@ var emsocket_set_peers;
 var emsocket_get_joincode;
 
 // Called when the wasm module is ready
+// NEON: cuadros HTML para escribir (el iPad saca su teclado) y para elegir
+// de una lista. Los abre el juego al tocar un campo de texto o un desplegable.
+var neon_dialog_result = null;
+function neon_dialog_box(build) {
+    const old = document.getElementById('neon_dialog');
+    if (old) old.remove();
+    try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) {}
+    const fondo = document.createElement('div');
+    fondo.id = 'neon_dialog';
+    fondo.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.55);display:flex;align-items:flex-start;justify-content:center;padding-top:12vh;font:16px system-ui,sans-serif';
+    const caja = document.createElement('div');
+    caja.style.cssText = 'background:#2b2b2b;border:3px solid #111;outline:2px solid #6b6b6b;color:#fff;padding:16px;width:min(560px,92vw);max-height:70vh;overflow:auto;box-sizing:border-box';
+    fondo.appendChild(caja);
+    let hecho = false;
+    const cerrar = (ok, texto, sel) => {
+        if (hecho) return;
+        hecho = true;
+        fondo.remove();
+        if (neon_dialog_result) neon_dialog_result(ok ? 1 : 0, texto || '', sel || 0);
+    };
+    fondo.addEventListener('pointerdown', e => { if (e.target === fondo) cerrar(false); });
+    for (const t of ['keydown', 'keyup', 'keypress', 'pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedown', 'mouseup', 'wheel'])
+        caja.addEventListener(t, e => e.stopPropagation());
+    build(caja, cerrar);
+    document.body.appendChild(fondo);
+}
+function neon_boton(texto, principal) {
+    const b = document.createElement('button');
+    b.textContent = texto;
+    b.style.cssText = 'font:600 17px system-ui,sans-serif;padding:12px 18px;margin:12px 0 0 8px;border:2px solid #111;color:#fff;background:' + (principal ? '#3c8527' : '#555') + ';cursor:pointer;min-width:110px';
+    return b;
+}
+function neon_text_dialog(hint, actual, tipo) {
+    neon_dialog_box((caja, cerrar) => {
+        const campo = document.createElement(tipo === 1 ? 'textarea' : 'input');
+        if (tipo === 3) campo.type = 'password';
+        else if (tipo !== 1) campo.type = 'text';
+        campo.value = actual;
+        if (hint) campo.placeholder = hint;
+        campo.autocapitalize = 'off';
+        campo.autocomplete = 'off';
+        campo.spellcheck = false;
+        campo.style.cssText = 'width:100%;box-sizing:border-box;font:20px system-ui,sans-serif;padding:12px;background:#000;color:#fff;border:2px solid #a0a0a0' + (tipo === 1 ? ';height:30vh' : '');
+        const pista = document.createElement('div');
+        pista.textContent = 'Toca el recuadro para escribir';
+        pista.style.cssText = 'color:#bbb;font-size:14px;margin-bottom:8px';
+        const fila = document.createElement('div');
+        fila.style.cssText = 'text-align:right';
+        const no = neon_boton('Cancelar', false), si = neon_boton('Aceptar', true);
+        no.onclick = () => cerrar(false);
+        si.onclick = () => cerrar(true, campo.value);
+        campo.addEventListener('keydown', e => {
+            if (e.key === 'Enter' && tipo !== 1) { e.preventDefault(); cerrar(true, campo.value); }
+            else if (e.key === 'Escape') cerrar(false);
+        });
+        fila.append(no, si);
+        caja.append(pista, campo, fila);
+        setTimeout(() => { campo.focus(); try { campo.setSelectionRange(campo.value.length, campo.value.length); } catch (e) {} }, 30);
+    });
+}
+function neon_list_dialog(texto, elegido) {
+    const opciones = texto.split('\n');
+    if (opciones.length && opciones[opciones.length - 1] === '') opciones.pop();
+    neon_dialog_box((caja, cerrar) => {
+        opciones.forEach((op, i) => {
+            const b = neon_boton(op, i === elegido);
+            b.style.display = 'block';
+            b.style.width = '100%';
+            b.style.margin = '0 0 6px 0';
+            b.style.textAlign = 'left';
+            b.onclick = () => cerrar(true, '', i);
+            caja.appendChild(b);
+        });
+        const no = neon_boton('Cancelar', false);
+        no.style.margin = '6px 0 0 0';
+        no.onclick = () => cerrar(false);
+        caja.appendChild(no);
+    });
+}
+
 function emloop_ready() {
     emloop_init_fs = Module.cwrap("emloop_init_fs", null, ["number"]);
+    neon_dialog_result = Module.cwrap("neon_dialog_result", null, ["number", "string", "number"]);
     emloop_install_pack = Module.cwrap("emloop_install_pack", null, ["number", "number", "number"]);
     emloop_set_conf = Module.cwrap("emloop_set_conf", null, ["number", "number"]);
     emloop_invoke_main = Module.cwrap("emloop_invoke_main", null, ["number", "number"]);
@@ -1149,6 +1230,7 @@ function emloop_pack_progress(name, fraction) {
 
 // Called by the wasm module once a pack has finished unpacking.
 function emloop_pack_installed(name) {
+    if (self.neonPackInstalled) self.neonPackInstalled(name);
     if (mtLauncher && mtLauncher.onprogress) {
         mtLauncher.onprogress(`install:${name}`, 1.0);
     }
@@ -3176,17 +3258,17 @@ function openJoinPopup(watcher, request) {
     const who = document.createElement('p');
     who.id = 'luanti_join_who';
     who.textContent =
-        `User '${request.name}' from ${request.masked} wants access to your server.`;
+        `«${request.name}» quiere entrar en tu mundo.`;
     const warning = document.createElement('p');
-    warning.textContent = 'Only accept connections from people you know. ' +
-        'Uninvited guests can grief your world.';
+    warning.textContent = 'Deja pasar solo a gente que conozcas: ' +
+        'un desconocido podría destrozarte el mundo.';
 
     const buttons = document.createElement('div');
     buttons.id = 'luanti_join_buttons';
     const choices = [
-        ['luanti_join_accept', 'Accept', 'ACCEPT'],
-        ['luanti_join_ignore', 'Ignore', 'IGNORE'],
-        ['luanti_join_block', 'Block', 'BLOCK'],
+        ['luanti_join_accept', 'Aceptar', 'ACCEPT'],
+        ['luanti_join_ignore', 'Ignorar', 'IGNORE'],
+        ['luanti_join_block', 'Bloquear', 'BLOCK'],
     ];
     const buttonEls = choices.map(([id, label, decision]) => {
         const button = document.createElement('button');
@@ -4241,6 +4323,18 @@ class LuantiLauncher {
         const fetchedCond = "fetched:" + name;
         const installedCond = "installed:" + name;
         const packUrl = PACKS_DIR + '/' + name + '.pack';
+
+        // NEON: si este paquete ya está instalado (misma versión, en almacenamiento
+        // persistente), no se descarga ni se instala otra vez. Lo decide la página.
+        if (self.neonPackSkip && self.neonPackSkip(name)) {
+            mtScheduler.addCondition(installedCond, null);
+            mtScheduler.setCondition(installedCond);
+            if (this.onprogress) {
+                this.onprogress(`download:${name}`, 1.0);
+                this.onprogress(`install:${name}`, 1.0);
+            }
+            return;
+        }
 
         let chunks = [];
         let received = 0;

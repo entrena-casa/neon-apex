@@ -1,16 +1,63 @@
 <!doctype html>
-<html lang="en-us">
+<html lang="es">
   <head>
     <meta charset="utf-8">
     <script src="coi-serviceworker.js"></script>
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
     <title>Mineclonia · Neon Arcade</title>
     <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+    <!-- NEON: iPad — pantalla completa al añadirlo a la pantalla de inicio, sin zoom ni rebotes -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Mineclonia">
+    <meta name="theme-color" content="#000000">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="apple-touch-icon" href="icono-180.png">
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #000; }
+      body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+      canvas { touch-action: none; }
+      #neon_dialog input, #neon_dialog textarea { -webkit-user-select: text; user-select: text; }
+      /* Pantalla de carga */
+      #neon_carga { position: fixed; inset: 0; z-index: 99990; display: flex; flex-direction: column; align-items: center; justify-content: center;
+        background: radial-gradient(ellipse at 50% 35%, #2a3b2a 0%, #101510 60%, #000 100%); color: #fff; font: 600 18px system-ui, -apple-system, sans-serif; text-align: center; padding: 24px; box-sizing: border-box; }
+      #neon_carga h1 { font: 800 clamp(34px, 7vw, 64px)/1 system-ui, -apple-system, sans-serif; letter-spacing: 2px; margin: 0 0 6px; text-shadow: 0 4px 0 #000; }
+      #neon_carga .sub { color: #9fd08a; font-weight: 500; margin-bottom: 34px; }
+      #neon_carga .barra { width: min(460px, 80vw); height: 22px; background: #000; border: 3px solid #6b6b6b; box-shadow: inset 0 0 0 2px #000; }
+      #neon_carga .barra div { height: 100%; width: 0; background: linear-gradient(#7cd35a, #3c8527); transition: width .3s; }
+      #neon_carga .paso { margin-top: 14px; color: #ddd; font-weight: 500; min-height: 1.4em; }
+      #neon_carga .consejo { margin-top: 30px; color: #999; font: 400 15px system-ui, sans-serif; max-width: 520px; }
+      #neon_carga .detalles { margin-top: 22px; background: none; border: 1px solid #555; color: #aaa; padding: 8px 14px; font: 14px system-ui; border-radius: 6px; }
+      /* Aviso de girar el iPad */
+      #neon_girar { display: none; position: fixed; inset: 0; z-index: 99995; background: #000; color: #fff; align-items: center; justify-content: center; flex-direction: column; font: 600 20px system-ui, sans-serif; text-align: center; padding: 30px; }
+      #neon_girar .ico { font-size: 70px; animation: neon_gira 1.6s ease-in-out infinite; }
+      @keyframes neon_gira { 0%, 30% { transform: rotate(0) } 60%, 100% { transform: rotate(-90deg) } }
+      @media (orientation: portrait) and (pointer: coarse) { #neon_girar { display: flex; } }
+      /* Botones de la web más grandes en pantallas táctiles */
+      @media (pointer: coarse) {
+        #settings_button { transform: scale(1.6); transform-origin: top right; }
+        #console_button { display: none !important; }
+        .settings_icon { min-width: 54px; min-height: 54px; }
+        #settings_menu button { font-size: 17px; padding: 10px 14px; }
+        #luanti_join_buttons button { font-size: 20px; padding: 14px 22px; }
+      }
+    </style>
     <script src="../../comun/puerta.js"></script>
     <script src="../../comun/edad.js" defer></script>
   </head>
   <body style="background-color: black">
-    <script type="text/javascript" src="06ac27f939e9/launcher.js"></script>
+    <div id="neon_carga">
+      <h1>MINECLONIA</h1>
+      <div class="sub">Neon Arcade</div>
+      <div class="barra"><div id="neon_carga_barra"></div></div>
+      <div class="paso" id="neon_carga_paso">Preparando…</div>
+      <div class="consejo" id="neon_carga_consejo">La primera vez descarga unos 25 MB. Las siguientes veces arranca mucho más rápido.</div>
+      <button class="detalles" id="neon_carga_detalles" type="button">Ver detalles</button>
+    </div>
+    <div id="neon_girar"><div class="ico">📱</div><p>Gira el iPad en horizontal para jugar</p></div>
+    <script type="text/javascript" src="249500d66b31/launcher.js"></script>
+    <script type="text/javascript" src="249500d66b31/neon-menu.js"></script>
     <script type="text/javascript">
 
       // The regional proxies. Each speaks both WebTransport and WebSocket.
@@ -186,6 +233,7 @@
 
       function printFatal(message) {
           if (window.neonDiag) neonDiag('mineclonia FATAL ' + message);
+          if (window.neonCarga) neonCarga.error(message);
           consolePrint("**************** FATAL ERROR ******************");
           consolePrint(`${message}`);
           consolePrint("***********************************************");
@@ -193,24 +241,24 @@
 
       // What the packs the launcher always loads are, in words.
       const PACK_DESCRIPTIONS = {
-          base: 'Luanti files',
-          certs: 'TLS certificates',
+          base: 'el motor del juego',
+          certs: 'los certificados',
       };
 
       // Turns a launcher task name, "<action>:<subject>", into something a
       // player can make sense of.
       function describeTask(task) {
           if (task == 'wasm_module') {
-              return 'Loading wasm module';
+              return 'Cargando el motor';
           }
           const sep = task.indexOf(':');
           const action = (sep < 0) ? task : task.slice(0, sep);
           const subject = (sep < 0) ? '' : task.slice(sep + 1);
-          const pack = PACK_DESCRIPTIONS[subject] || `pack ${subject}`;
+          const pack = PACK_DESCRIPTIONS[subject] || (subject == 'mineclonia' ? 'Mineclonia' : `el paquete ${subject}`);
           switch (action) {
-              case 'download': return `Downloading ${pack}`;
-              case 'install': return `Installing ${pack}`;
-              default: return `Task ${task}`;
+              case 'download': return `Descargando ${pack}`;
+              case 'install': return `Instalando ${pack}`;
+              default: return `Tarea ${task}`;
           }
       }
 
@@ -240,25 +288,30 @@
           }
           lastPrinted.set(task, percent);
           consolePrint(`${describeTask(task)}: ${percent}%`);
+          if (window.neonCarga) neonCarga.progreso(task, progress, describeTask(task));
       }
 
       // Everything happens on the terminal the launcher puts up, until the
       // game draws its first frame.
-      function startLuanti() {
-          const params = new URLSearchParams(window.location.search);
-          const args = LuantiArgs.fromQueryString(window.location.search);
+      // NEON: lo llama el menú web (neon-menu.js) con la partida elegida.
+      function startLuanti(qs, confWeb) {
+          qs = qs || window.location.search;
+          const params = new URLSearchParams(qs);
+          const args = LuantiArgs.fromQueryString(qs);
 
           const mtl = new LuantiLauncher();
           mtl.onprogress = reportProgress;
           mtl.onexit = (status) => {
               if (window.neonDiag) neonDiag('mineclonia salió estado ' + status);
               consolePrint(`Luanti exited with status ${status}. Reload to play again.`);
+              // NEON: al salir del juego se vuelve al menú web.
+              if (status == 0) { location.href = location.pathname; return; }
               showRestartPanel();
           };
           mtl.onerror = printFatal;
 
           // ?storage=volume (the default), opfs or memory. See setStorage().
-          const storage = params.get('storage') || 'volume';
+          const storage = params.get('storage') || 'opfs';
           try {
               mtl.setStorage(storage);
           } catch (err) {
@@ -283,9 +336,13 @@
                   if (i > 0 && /^[a-z0-9_]+$/.test(kv.slice(0, i))) mtl.setConf(kv.slice(0, i), kv.slice(i + 1));
               });
           }
+          for (const [k, v] of Object.entries(confWeb || {})) mtl.setConf(k, v);
           if (matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints > 1) {
               mtl.setConf('touch_controls', 'true');
               mtl.setConf('touch_gui', 'true');
+              // NEON: botones de romper y poner con punto de mira (como en consola/Bedrock)
+              mtl.setConf('touch_interaction_style', 'buttons_crosshair');
+              mtl.setConf('touch_layout', '');
           }
 
           // Launching waits for the proxy probe started at the top of the
@@ -308,7 +365,7 @@
         if (typeof OffscreenCanvas === 'undefined') falta.push('OffscreenCanvas');
         try { if (!document.createElement('canvas').getContext('webgl2')) falta.push('WebGL2'); } catch (e) { falta.push('WebGL2'); }
         if (window.neonDiag) neonDiag('mineclonia navegador: ' + (falta.length ? 'FALTA ' + falta.join(', ') : 'todo OK') + ' | ' + navigator.userAgent);
-        if (!falta.length) return startLuanti();
+        if (!falta.length) { window.neonStartLuanti = startLuanti; return neonInicio(); }
         document.body.innerHTML = '<div style="font:700 18px/1.5 system-ui,sans-serif;color:#fff;max-width:640px;margin:12vh auto;padding:20px;text-align:center">' +
           '<div style="font-size:54px">⛏</div><h2 style="color:#39ff88">Este navegador aún no puede con Mineclonia</h2>' +
           '<p>Le falta: <b style="color:#ff2bd6">' + falta.join(', ') + '</b>.</p>' +
